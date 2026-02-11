@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+function navigation_items(?array $user): array
+{
+    if ($user === null) {
+        return [];
+    }
+
+    $role = $user['role'];
+    $items = [
+        ['href' => 'dashboard.php', 'label' => 'Dashboard'],
+        ['href' => 'profile.php', 'label' => 'Profil'],
+    ];
+
+    if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
+        $items[] = ['href' => 'groups.php', 'label' => 'Gruppen'];
+    }
+
+    if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
+        $items[] = ['href' => 'invitations.php', 'label' => 'Einladungen'];
+        $items[] = ['href' => 'athletes.php', 'label' => 'Sportler aufnehmen'];
+    }
+
+    if ($role === 'geschaeftsstelle') {
+        $items[] = ['href' => 'staff.php?type=uebungsleiter', 'label' => 'Uebungsleiter CRUD'];
+        $items[] = ['href' => 'staff.php?type=assistent', 'label' => 'Assistenten CRUD'];
+        $items[] = ['href' => 'participants.php', 'label' => 'Teilnehmerlisten'];
+        $items[] = ['href' => 'logs.php', 'label' => 'Protokoll'];
+    }
+
+    if ($role === 'sportler') {
+        $items[] = ['href' => 'my-groups.php', 'label' => 'Meine Gruppen'];
+        $items[] = ['href' => 'password.php', 'label' => 'Passwort aendern'];
+        $items[] = ['href' => 'delete-account.php', 'label' => 'Konto loeschen'];
+    }
+
+    if ($role !== 'sportler') {
+        $items[] = ['href' => 'password.php', 'label' => 'Passwort aendern'];
+    }
+
+    $items[] = ['href' => 'logout.php', 'label' => 'Logout'];
+
+    return $items;
+}
+
+function render_header(string $title, ?array $user = null): void
+{
+    $user ??= current_user();
+    $settings = app_settings();
+    $clubName = (string) ($settings['club_name'] ?? 'Turn-App');
+    $navItems = navigation_items($user);
+    $currentPath = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+
+    echo '<!DOCTYPE html>';
+    echo '<html lang="de">';
+    echo '<head>';
+    echo '<meta charset="UTF-8">';
+    echo '<meta name="viewport" content="width=device-width, initial-scale=1.0">';
+    echo '<title>' . e($title) . ' - ' . e($clubName) . '</title>';
+    echo '<link rel="stylesheet" href="assets/css/app.css">';
+    echo '</head>';
+    echo '<body>';
+    echo '<div class="app-shell">';
+    echo '<aside id="sidebar" class="sidebar">';
+    echo '<div class="sidebar-head">';
+    echo '<div class="club-name">' . e($clubName) . '</div>';
+    if ($user !== null) {
+        echo '<div class="role-chip">' . e(role_label((string) $user['role'])) . '</div>';
+    }
+    echo '</div>';
+
+    echo '<nav class="main-nav">';
+    foreach ($navItems as $item) {
+        $href = $item['href'];
+        $linkPath = basename((string) parse_url($href, PHP_URL_PATH));
+        $active = $currentPath === $linkPath ? ' active' : '';
+        echo '<a class="nav-link' . $active . '" href="' . e($href) . '">' . e($item['label']) . '</a>';
+    }
+    echo '</nav>';
+    echo '</aside>';
+
+    echo '<div class="main-area">';
+    echo '<header class="topbar">';
+    echo '<button id="menuToggle" class="menu-toggle" type="button" aria-label="Menue einblenden">';
+    echo '<span></span><span></span><span></span>';
+    echo '</button>';
+    echo '<h1>' . e($title) . '</h1>';
+    if ($user !== null) {
+        echo '<div class="topbar-user">' . e(trim((string) $user['first_name'] . ' ' . (string) $user['last_name'])) . '</div>';
+    }
+    echo '</header>';
+
+    echo '<main class="content">';
+    $flashes = consume_flashes();
+    foreach ($flashes as $flash) {
+        $type = $flash['type'] === 'error' ? 'error' : 'success';
+        echo '<div class="flash flash-' . e($type) . '">' . e((string) $flash['message']) . '</div>';
+    }
+}
+
+function render_footer(): void
+{
+    echo '</main>';
+    echo '</div>';
+    echo '</div>';
+    echo '<script src="assets/js/app.js"></script>';
+    echo '</body>';
+    echo '</html>';
+}
