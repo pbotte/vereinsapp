@@ -41,30 +41,6 @@ if (!isset($types[$type])) {
 }
 $meta = $types[$type];
 
-function generate_unique_office_username(PDO $pdo, string $firstName, string $lastName): string
-{
-    $rawBase = normalize_name($firstName . '.' . $lastName);
-    $base = preg_replace('/[^a-z0-9._-]+/i', '', $rawBase);
-    $base = trim((string) $base, '.-_');
-    if ($base === '') {
-        $base = 'office';
-    }
-    $base = substr($base, 0, 56);
-
-    $checkStmt = $pdo->prepare('SELECT id FROM offices WHERE username = :username LIMIT 1');
-    $candidate = $base;
-    $suffix = 1;
-    while (true) {
-        $checkStmt->execute(['username' => $candidate]);
-        if (!$checkStmt->fetchColumn()) {
-            return $candidate;
-        }
-        $suffixText = '-' . $suffix;
-        $candidate = substr($base, 0, 64 - strlen($suffixText)) . $suffixText;
-        $suffix++;
-    }
-}
-
 if (request_is_post()) {
     verify_csrf_or_fail();
     $action = (string) ($_POST['action'] ?? '');
@@ -122,14 +98,13 @@ if (request_is_post()) {
                 } elseif ($meta['table'] === 'offices') {
                     $stmt = $pdo->prepare(
                         'INSERT INTO offices (
-                            username, password_hash, must_change_password,
+                            password_hash, must_change_password,
                             first_name, last_name, birthdate, street, zip, city, mobile, email, notes
                         ) VALUES (
-                            :username, :password_hash, 0,
+                            :password_hash, 0,
                             :first_name, :last_name, :birthdate, :street, :zip, :city, :mobile, :email, :notes
                         )'
                     );
-                    $payload['username'] = generate_unique_office_username($pdo, $firstName, $lastName);
                 } else {
                     $stmt = $pdo->prepare(
                         sprintf(

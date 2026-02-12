@@ -13,30 +13,6 @@ if (app_is_installed()) {
 
 $errors = [];
 
-function generate_setup_unique_office_username(PDO $pdo, string $firstName, string $lastName): string
-{
-    $rawBase = normalize_name($firstName . '.' . $lastName);
-    $base = preg_replace('/[^a-z0-9._-]+/i', '', $rawBase);
-    $base = trim((string) $base, '.-_');
-    if ($base === '') {
-        $base = 'office';
-    }
-    $base = substr($base, 0, 56);
-
-    $checkStmt = $pdo->prepare('SELECT id FROM offices WHERE username = :username LIMIT 1');
-    $candidate = $base;
-    $suffix = 1;
-    while (true) {
-        $checkStmt->execute(['username' => $candidate]);
-        if (!$checkStmt->fetchColumn()) {
-            return $candidate;
-        }
-        $suffixText = '-' . $suffix;
-        $candidate = substr($base, 0, 64 - strlen($suffixText)) . $suffixText;
-        $suffix++;
-    }
-}
-
 if (request_is_post()) {
     verify_csrf_or_fail();
 
@@ -91,7 +67,6 @@ if (request_is_post()) {
 
                 'CREATE TABLE IF NOT EXISTS offices (
                     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                    username VARCHAR(64) NOT NULL UNIQUE,
                     password_hash VARCHAR(255) NOT NULL,
                     must_change_password TINYINT(1) NOT NULL DEFAULT 0,
                     first_name VARCHAR(120) NOT NULL,
@@ -267,13 +242,11 @@ if (request_is_post()) {
             $hasOffice = (bool) $existingOfficeStmt->fetchColumn();
 
             if (!$hasOffice) {
-                $generatedOfficeUsername = generate_setup_unique_office_username($serverPdo, $officeFirst, $officeLast);
                 $officeStmt = $serverPdo->prepare(
-                    'INSERT INTO offices (username, password_hash, first_name, last_name, birthdate)
-                     VALUES (:username, :password_hash, :first_name, :last_name, :birthdate)'
+                    'INSERT INTO offices (password_hash, first_name, last_name, birthdate)
+                     VALUES (:password_hash, :first_name, :last_name, :birthdate)'
                 );
                 $officeStmt->execute([
-                    'username' => $generatedOfficeUsername,
                     'password_hash' => password_hash($officePassword, PASSWORD_DEFAULT),
                     'first_name' => $officeFirst,
                     'last_name' => $officeLast,
