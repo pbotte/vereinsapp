@@ -176,6 +176,61 @@ body {
     color: #991b1b;
 }
 
+.flash-warning {
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.toast-stack {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 1200;
+    width: min(94vw, 460px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.flash.toast {
+    margin: 0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    border-width: 1px;
+    border-style: solid;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 14px 28px rgba(15, 23, 42, 0.16);
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.flash.toast.flash-success {
+    background: linear-gradient(145deg, #059669, #10b981);
+    border-color: #047857;
+    color: #f0fdf4;
+}
+
+.flash.toast.flash-error {
+    background: linear-gradient(145deg, #dc2626, #ef4444);
+    border-color: #b91c1c;
+    color: #fff1f2;
+}
+
+.flash.toast.flash-warning {
+    background: linear-gradient(145deg, #f59e0b, #fbbf24);
+    border-color: #d97706;
+    color: #422006;
+}
+
+.flash.toast.toast-leave {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+
 h2,
 h3 {
     margin-top: 0;

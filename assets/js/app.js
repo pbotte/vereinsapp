@@ -1,4 +1,43 @@
 (function () {
+    function dismissToast(toast) {
+        if (!toast || toast.dataset.toastClosed === '1') {
+            return;
+        }
+        toast.dataset.toastClosed = '1';
+        toast.classList.add('toast-leave');
+        window.setTimeout(function () {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 220);
+    }
+
+    function initToasts() {
+        var toasts = document.querySelectorAll('[data-toast]');
+        if (!toasts.length) {
+            return;
+        }
+
+        toasts.forEach(function (toast) {
+            var timeout = Number(toast.getAttribute('data-timeout') || '2000');
+            if (!Number.isFinite(timeout) || timeout < 0) {
+                timeout = 2000;
+            }
+
+            window.setTimeout(function () {
+                dismissToast(toast);
+            }, timeout);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initToasts);
+    } else {
+        initToasts();
+    }
+})();
+
+(function () {
     window.appOpenDialog = function (dialogId) {
         var dialog = document.getElementById(dialogId);
         if (!dialog) {

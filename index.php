@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 
+$cssVersion = file_exists(__DIR__ . '/assets/css/app.css') ? (string) filemtime(__DIR__ . '/assets/css/app.css') : '1';
+$jsVersion = file_exists(__DIR__ . '/assets/js/app.js') ? (string) filemtime(__DIR__ . '/assets/js/app.js') : '1';
+
 if (!app_is_installed()) {
     redirect('setup.php');
 }
@@ -48,7 +51,7 @@ if (request_is_post()) {
                 if ($user !== null) {
                     audit_log('login', $user['role'], (int) $user['id']);
                     if (user_must_change_password($user)) {
-                        set_flash('error', 'Bitte zunächst dein Passwort ändern.');
+                        set_flash('warning', 'Bitte zunächst dein Passwort ändern.');
                         redirect('password.php');
                     }
                 }
@@ -77,7 +80,8 @@ $role = (string) ($_POST['role'] ?? 'sportler');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Turn-App</title>
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=<?php echo e($cssVersion); ?>">
+    <script src="assets/js/app.js?v=<?php echo e($jsVersion); ?>" defer></script>
 </head>
 <body>
 <div class="auth-wrap">
@@ -85,9 +89,26 @@ $role = (string) ($_POST['role'] ?? 'sportler');
         <h1>Turn-App Login</h1>
         <p class="muted">Bitte mit Rolle, Vorname, Nachname und Passwort anmelden.</p>
 
-        <?php foreach (consume_flashes() as $flash): ?>
-            <div class="flash flash-<?php echo $flash['type'] === 'error' ? 'error' : 'success'; ?>"><?php echo e((string) $flash['message']); ?></div>
-        <?php endforeach; ?>
+        <?php $flashes = consume_flashes(); ?>
+        <?php if ($flashes !== []): ?>
+            <div class="toast-stack" aria-live="polite" aria-atomic="true">
+                <?php foreach ($flashes as $flash): ?>
+                    <?php
+                    $rawType = strtolower(trim((string) ($flash['type'] ?? 'success')));
+                    if (in_array($rawType, ['error', 'danger'], true)) {
+                        $toastType = 'error';
+                    } elseif (in_array($rawType, ['warning', 'warn', 'hinweis', 'notice', 'info'], true)) {
+                        $toastType = 'warning';
+                    } else {
+                        $toastType = 'success';
+                    }
+                    ?>
+                    <div class="flash flash-<?php echo e($toastType); ?> toast" data-toast data-timeout="2000">
+                        <?php echo e((string) $flash['message']); ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
         <?php foreach ($errors as $error): ?>
             <div class="flash flash-error"><?php echo e($error); ?></div>
         <?php endforeach; ?>

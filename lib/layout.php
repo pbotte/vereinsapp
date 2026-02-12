@@ -105,9 +105,20 @@ function render_header(string $title, ?array $user = null): void
 
     echo '<main class="content">';
     $flashes = consume_flashes();
-    foreach ($flashes as $flash) {
-        $type = $flash['type'] === 'error' ? 'error' : 'success';
-        echo '<div class="flash flash-' . e($type) . '">' . e((string) $flash['message']) . '</div>';
+    if ($flashes !== []) {
+        echo '<div class="toast-stack" aria-live="polite" aria-atomic="true">';
+        foreach ($flashes as $flash) {
+            $rawType = strtolower(trim((string) ($flash['type'] ?? 'success')));
+            if (in_array($rawType, ['error', 'danger'], true)) {
+                $type = 'error';
+            } elseif (in_array($rawType, ['warning', 'warn', 'hinweis', 'notice', 'info'], true)) {
+                $type = 'warning';
+            } else {
+                $type = 'success';
+            }
+            echo '<div class="flash flash-' . e($type) . ' toast" data-toast data-timeout="2000">' . e((string) $flash['message']) . '</div>';
+        }
+        echo '</div>';
     }
 }
 
