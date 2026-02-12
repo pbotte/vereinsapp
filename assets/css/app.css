@@ -398,6 +398,87 @@ small,
     font-weight: 700;
 }
 
+.invitation-section {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.invitation-section h4 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+
+.invitation-section .two-col {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.invitation-section label {
+    display: block;
+    text-align: left;
+    margin-bottom: 4px;
+}
+
+.invitation-section input,
+.invitation-section select,
+.invitation-section textarea {
+    width: 100%;
+}
+
+.invitation-section-core {
+    background: linear-gradient(180deg, rgba(220, 252, 231, 0.75), rgba(255, 255, 255, 0.92));
+}
+
+.invitation-section-contact {
+    background: linear-gradient(180deg, rgba(224, 242, 254, 0.72), rgba(255, 255, 255, 0.92));
+}
+
+.invitation-section-address {
+    background: linear-gradient(180deg, rgba(255, 237, 213, 0.72), rgba(255, 255, 255, 0.92));
+}
+
+.invitation-section-parents {
+    background: linear-gradient(180deg, rgba(237, 233, 254, 0.72), rgba(255, 255, 255, 0.92));
+}
+
+.invitation-section-notes {
+    background: linear-gradient(180deg, rgba(241, 245, 249, 0.78), rgba(255, 255, 255, 0.92));
+}
+
+.invitation-section-notes textarea {
+    min-height: 170px;
+}
+
+.invitation-note-box {
+    border: 1px solid #93c5fd;
+    border-radius: 12px;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, #eff6ff, #f8fbff);
+}
+
+.invitation-note-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #1e3a8a;
+}
+
+.invitation-note-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    border: 1px solid #1d4ed8;
+    background: #2563eb;
+    flex: 0 0 auto;
+}
+
 .qr-box {
     width: 200px;
     height: 200px;

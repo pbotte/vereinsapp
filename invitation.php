@@ -292,62 +292,92 @@ render_header($pageTitle, $user);
                 <input type="hidden" name="token" value="<?php echo e($token); ?>">
                 <input type="hidden" name="action" value="create_new">
 
-                <div class="two-col">
-                    <div>
-                        <label for="first_name">Vorname *</label>
-                        <input id="first_name" name="first_name" value="<?php echo e((string) ($_POST['first_name'] ?? '')); ?>" required>
+                <section class="invitation-section invitation-section-core">
+                    <h4>Basisdaten</h4>
+                    <div class="two-col">
+                        <div>
+                            <label for="first_name">Vorname *</label>
+                            <input id="first_name" name="first_name" value="<?php echo e((string) ($_POST['first_name'] ?? '')); ?>" required>
+                        </div>
+                        <div>
+                            <label for="last_name">Nachname *</label>
+                            <input id="last_name" name="last_name" value="<?php echo e((string) ($_POST['last_name'] ?? '')); ?>" required>
+                        </div>
+                        <div>
+                            <label for="birthdate">Geburtsdatum *</label>
+                            <input id="birthdate" name="birthdate" type="date" value="<?php echo e((string) ($_POST['birthdate'] ?? '')); ?>" required>
+                        </div>
                     </div>
-                    <div>
-                        <label for="last_name">Nachname *</label>
-                        <input id="last_name" name="last_name" value="<?php echo e((string) ($_POST['last_name'] ?? '')); ?>" required>
-                    </div>
-                    <div>
-                        <label for="birthdate">Geburtsdatum *</label>
-                        <input id="birthdate" name="birthdate" type="date" value="<?php echo e((string) ($_POST['birthdate'] ?? '')); ?>" required>
-                    </div>
-                    <div>
-                        <label for="mobile">Mobilnummer</label>
-                        <input id="mobile" name="mobile" value="<?php echo e((string) ($_POST['mobile'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="email">E-Mail</label>
-                        <input id="email" name="email" type="email" value="<?php echo e((string) ($_POST['email'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="street">Straße + Hausnummer</label>
-                        <input id="street" name="street" value="<?php echo e((string) ($_POST['street'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="zip">PLZ</label>
-                        <input id="zip" name="zip" value="<?php echo e((string) ($_POST['zip'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="city">Ort</label>
-                        <input id="city" name="city" value="<?php echo e((string) ($_POST['city'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="mother_name">Mama Name</label>
-                        <input id="mother_name" name="mother_name" value="<?php echo e((string) ($_POST['mother_name'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="mother_mobile">Mama Handy</label>
-                        <input id="mother_mobile" name="mother_mobile" value="<?php echo e((string) ($_POST['mother_mobile'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="father_name">Papa Name</label>
-                        <input id="father_name" name="father_name" value="<?php echo e((string) ($_POST['father_name'] ?? '')); ?>">
-                    </div>
-                    <div>
-                        <label for="father_mobile">Papa Handy</label>
-                        <input id="father_mobile" name="father_mobile" value="<?php echo e((string) ($_POST['father_mobile'] ?? '')); ?>">
-                    </div>
-                </div>
+                </section>
 
-                <div>
-                    <label for="notes">Bemerkungen</label>
-                    <textarea id="notes" name="notes"><?php echo e((string) ($_POST['notes'] ?? '')); ?></textarea>
-                </div>
+                <section class="invitation-section invitation-section-contact">
+                    <h4>Kontakt</h4>
+                    <div class="two-col">
+                        <div>
+                            <label for="mobile">Mobilnummer</label>
+                            <input id="mobile" name="mobile" value="<?php echo e((string) ($_POST['mobile'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="email">E-Mail</label>
+                            <input id="email" name="email" type="email" value="<?php echo e((string) ($_POST['email'] ?? '')); ?>">
+                        </div>
+                    </div>
+                </section>
 
+                <section class="invitation-section invitation-section-address">
+                    <h4>Adresse</h4>
+                    <div class="two-col">
+                        <div>
+                            <label for="street">Straße + Hausnummer</label>
+                            <input id="street" name="street" value="<?php echo e((string) ($_POST['street'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="zip">PLZ</label>
+                            <input id="zip" name="zip" value="<?php echo e((string) ($_POST['zip'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="city">Ort</label>
+                            <input id="city" name="city" value="<?php echo e((string) ($_POST['city'] ?? '')); ?>">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="invitation-section invitation-section-parents">
+                    <h4>Elternkontakte</h4>
+                    <div class="two-col">
+                        <div>
+                            <label for="mother_name">Mama Name</label>
+                            <input id="mother_name" name="mother_name" value="<?php echo e((string) ($_POST['mother_name'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="mother_mobile">Mama Handy</label>
+                            <input id="mother_mobile" name="mother_mobile" value="<?php echo e((string) ($_POST['mother_mobile'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="father_name">Papa Name</label>
+                            <input id="father_name" name="father_name" value="<?php echo e((string) ($_POST['father_name'] ?? '')); ?>">
+                        </div>
+                        <div>
+                            <label for="father_mobile">Papa Handy</label>
+                            <input id="father_mobile" name="father_mobile" value="<?php echo e((string) ($_POST['father_mobile'] ?? '')); ?>">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="invitation-section invitation-section-notes">
+                    <h4>Bemerkungen</h4>
+                    <div>
+                        <label for="notes" class="muted">Optional</label>
+                        <textarea id="notes" name="notes"><?php echo e((string) ($_POST['notes'] ?? '')); ?></textarea>
+                    </div>
+                </section>
+
+                <div class="invitation-note-box">
+                    <p class="invitation-note-info" style="margin:0">
+                    <span class="invitation-note-icon" aria-hidden="true">i</span>
+                    In die Gruppenliste eintragen. Dies ist unabhängig von einer Vereinsmitgliedschaft.
+                    </p>
+                </div>
                 <button type="submit">Registrieren und Gruppe beitreten</button>
             </form>
         </div>
