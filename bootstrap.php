@@ -99,6 +99,7 @@ require_once APP_ROOT . '/lib/login_guard.php';
 require_once APP_ROOT . '/lib/layout.php';
 
 if (app_is_installed()) {
+    ensure_training_groups_whatsapp_join_url_column();
     purge_expired_invitations();
     if (random_int(1, 20) === 1) {
         purge_old_audit_logs();

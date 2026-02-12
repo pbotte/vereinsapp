@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 
+function effective_group_join_link(array $invitation): ?string
+{
+    $groupLink = trim((string) ($invitation['group_whatsapp_join_url'] ?? ''));
+    return $groupLink === '' ? null : $groupLink;
+}
+
 $pdo = db();
 $user = current_user();
 $errors = [];
@@ -19,7 +25,7 @@ $invitation = null;
 
 if ($token !== '') {
     $stmt = $pdo->prepare(
-        'SELECT i.*, g.name AS group_name, g.description AS group_description
+        'SELECT i.*, g.name AS group_name, g.description AS group_description, g.whatsapp_join_url AS group_whatsapp_join_url
          FROM invitations i
          INNER JOIN training_groups g ON g.id = i.group_id
          WHERE i.token = :token
@@ -59,8 +65,8 @@ if (request_is_post()) {
             $success = $attached
                 ? 'Du wurdest der Gruppe hinzugefügt.'
                 : 'Du bist bereits in dieser Gruppe aktiv.';
-            $inviteGroupLink = trim((string) ($invitation['group_join_url'] ?? ''));
-            if ($inviteGroupLink !== '') {
+            $inviteGroupLink = effective_group_join_link($invitation);
+            if ($inviteGroupLink !== null) {
                 $postRegistrationGroupLink = $inviteGroupLink;
             }
         }
@@ -78,8 +84,8 @@ if (request_is_post()) {
             $success = $attached
                 ? 'Bestehender Sportler wurde der Gruppe zugeordnet.'
                 : 'Sportler war bereits in der Gruppe aktiv.';
-            $inviteGroupLink = trim((string) ($invitation['group_join_url'] ?? ''));
-            if ($inviteGroupLink !== '') {
+            $inviteGroupLink = effective_group_join_link($invitation);
+            if ($inviteGroupLink !== null) {
                 $postRegistrationGroupLink = $inviteGroupLink;
             }
         }
@@ -149,8 +155,8 @@ if (request_is_post()) {
 
                 $success = 'Registrierung erfolgreich. Der Sportler wurde der Gruppe hinzugefügt.';
                 $newCredentials = ['initial_password' => $initialPassword];
-                $inviteGroupLink = trim((string) ($invitation['group_join_url'] ?? ''));
-                if ($inviteGroupLink !== '') {
+                $inviteGroupLink = effective_group_join_link($invitation);
+                if ($inviteGroupLink !== null) {
                     $postRegistrationGroupLink = $inviteGroupLink;
                 }
                 $registrationCreated = true;

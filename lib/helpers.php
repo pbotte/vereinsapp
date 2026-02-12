@@ -212,3 +212,31 @@ function purge_expired_invitations(): void
         // Best effort cleanup.
     }
 }
+
+function ensure_training_groups_whatsapp_join_url_column(): void
+{
+    static $checked = false;
+    if ($checked || !app_is_installed()) {
+        return;
+    }
+    $checked = true;
+
+    try {
+        $pdo = db();
+        $stmt = $pdo->query(
+            "SELECT 1
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'training_groups'
+               AND COLUMN_NAME = 'whatsapp_join_url'
+             LIMIT 1"
+        );
+        if ($stmt->fetchColumn()) {
+            return;
+        }
+
+        $pdo->exec('ALTER TABLE training_groups ADD COLUMN whatsapp_join_url VARCHAR(1024) NULL AFTER description');
+    } catch (Throwable $e) {
+        // Best effort schema sync.
+    }
+}

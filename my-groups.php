@@ -6,7 +6,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 $user = require_login(['sportler']);
 $stmt = db()->prepare(
-    'SELECT g.name, g.description, m.joined_at, m.left_at
+    'SELECT g.name, g.description, g.whatsapp_join_url, m.joined_at, m.left_at
      FROM athlete_group_memberships m
      INNER JOIN training_groups g ON g.id = m.group_id
      WHERE m.athlete_id = :athlete_id
@@ -31,7 +31,13 @@ render_header('Meine Gruppen', $user);
         <tbody>
         <?php foreach ($memberships as $row): ?>
             <tr>
-                <td><?php echo e((string) $row['name']); ?></td>
+                <td>
+                    <?php echo e((string) $row['name']); ?>
+                    <?php if (trim((string) ($row['whatsapp_join_url'] ?? '')) !== ''): ?>
+                        <br>
+                        <small><a href="<?php echo e((string) $row['whatsapp_join_url']); ?>" target="_blank" rel="noopener">WhatsApp-Link</a></small>
+                    <?php endif; ?>
+                </td>
                 <td><?php echo e((string) ($row['description'] ?? '')); ?></td>
                 <td><?php echo e((string) $row['joined_at']); ?></td>
                 <td><?php echo e((string) ($row['left_at'] ?? '')); ?></td>

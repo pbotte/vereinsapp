@@ -155,6 +155,7 @@ if (request_is_post()) {
                     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                     name VARCHAR(180) NOT NULL UNIQUE,
                     description TEXT NULL,
+                    whatsapp_join_url VARCHAR(1024) NULL,
                     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',

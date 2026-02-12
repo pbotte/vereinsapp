@@ -20,6 +20,22 @@ $assistantDuplicate = null;
 $manualAllowedGroupIds = allowed_group_ids_for_user($pdo, $user);
 $manualGroups = [];
 
+function normalize_group_whatsapp_join_url(string $rawUrl): ?string
+{
+    $url = trim($rawUrl);
+    if ($url === '') {
+        return null;
+    }
+
+    $isValidUrl = filter_var($url, FILTER_VALIDATE_URL) !== false;
+    $scheme = (string) parse_url($url, PHP_URL_SCHEME);
+    if (!$isValidUrl || !in_array(strtolower($scheme), ['http', 'https'], true)) {
+        throw new RuntimeException('WhatsApp-Beitritts-Link muss eine gültige URL mit http:// oder https:// sein.');
+    }
+
+    return $url;
+}
+
 if ($manualAllowedGroupIds !== []) {
     $manualPlaceholders = implode(',', array_fill(0, count($manualAllowedGroupIds), '?'));
     $manualGroupStmt = $pdo->prepare("SELECT id, name FROM training_groups WHERE id IN ({$manualPlaceholders}) ORDER BY name");
@@ -252,6 +268,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'update_selected_
 
         $name = trim((string) ($_POST['name'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
+        $whatsappJoinUrl = normalize_group_whatsapp_join_url((string) ($_POST['whatsapp_join_url'] ?? ''));
         if ($name === '') {
             throw new RuntimeException('Gruppenname ist Pflicht.');
         }
@@ -265,10 +282,15 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'update_selected_
             throw new RuntimeException('Der Gruppenname ist bereits vergeben.');
         }
 
-        $updateStmt = $pdo->prepare('UPDATE training_groups SET name = :name, description = :description WHERE id = :id');
+        $updateStmt = $pdo->prepare(
+            'UPDATE training_groups
+             SET name = :name, description = :description, whatsapp_join_url = :whatsapp_join_url
+             WHERE id = :id'
+        );
         $updateStmt->execute([
             'name' => $name,
             'description' => $description === '' ? null : $description,
+            'whatsapp_join_url' => $whatsappJoinUrl,
             'id' => $groupId,
         ]);
 
@@ -740,12 +762,20 @@ if (
         if ($action === 'create_group') {
             $name = trim((string) ($_POST['name'] ?? ''));
             $description = trim((string) ($_POST['description'] ?? ''));
+            $whatsappJoinUrl = normalize_group_whatsapp_join_url((string) ($_POST['whatsapp_join_url'] ?? ''));
             if ($name === '') {
                 throw new RuntimeException('Gruppenname ist Pflicht.');
             }
 
-            $stmt = $pdo->prepare('INSERT INTO training_groups (name, description) VALUES (:name, :description)');
-            $stmt->execute(['name' => $name, 'description' => $description === '' ? null : $description]);
+            $stmt = $pdo->prepare(
+                'INSERT INTO training_groups (name, description, whatsapp_join_url)
+                 VALUES (:name, :description, :whatsapp_join_url)'
+            );
+            $stmt->execute([
+                'name' => $name,
+                'description' => $description === '' ? null : $description,
+                'whatsapp_join_url' => $whatsappJoinUrl,
+            ]);
             audit_log('create', 'group', (int) $pdo->lastInsertId());
             set_flash('success', 'Gruppe angelegt.');
             redirect('groups.php');
@@ -755,14 +785,20 @@ if (
             $groupId = (int) ($_POST['group_id'] ?? 0);
             $name = trim((string) ($_POST['name'] ?? ''));
             $description = trim((string) ($_POST['description'] ?? ''));
+            $whatsappJoinUrl = normalize_group_whatsapp_join_url((string) ($_POST['whatsapp_join_url'] ?? ''));
             if ($groupId < 1 || $name === '') {
                 throw new RuntimeException('Ungültige Eingabe für Gruppenupdate.');
             }
 
-            $stmt = $pdo->prepare('UPDATE training_groups SET name = :name, description = :description WHERE id = :id');
+            $stmt = $pdo->prepare(
+                'UPDATE training_groups
+                 SET name = :name, description = :description, whatsapp_join_url = :whatsapp_join_url
+                 WHERE id = :id'
+            );
             $stmt->execute([
                 'name' => $name,
                 'description' => $description === '' ? null : $description,
+                'whatsapp_join_url' => $whatsappJoinUrl,
                 'id' => $groupId,
             ]);
             audit_log('update', 'group', $groupId);
@@ -953,11 +989,21 @@ if ($user['role'] === 'geschaeftsstelle') {
             <div class="two-col">
                 <div>
                     <label for="name">Gruppenname *</label>
-                    <input id="name" name="name" required>
+                    <input id="name" name="name" value="<?php echo e((string) ($_POST['name'] ?? '')); ?>" required>
                 </div>
                 <div>
                     <label for="description">Beschreibung</label>
-                    <input id="description" name="description">
+                    <input id="description" name="description" value="<?php echo e((string) ($_POST['description'] ?? '')); ?>">
+                </div>
+                <div>
+                    <label for="whatsapp_join_url">WhatsApp-Beitritts-Link</label>
+                    <input
+                        id="whatsapp_join_url"
+                        name="whatsapp_join_url"
+                        type="url"
+                        placeholder="https://chat.whatsapp.com/..."
+                        value="<?php echo e((string) ($_POST['whatsapp_join_url'] ?? '')); ?>"
+                    >
                 </div>
             </div>
             <button type="submit">Gruppe anlegen</button>
@@ -969,6 +1015,9 @@ if ($user['role'] === 'geschaeftsstelle') {
             <article class="card">
                 <h3><?php echo e((string) $group['name']); ?></h3>
                 <p class="muted"><?php echo e((string) ($group['description'] ?? '')); ?></p>
+                <?php if ((string) ($group['whatsapp_join_url'] ?? '') !== ''): ?>
+                    <p><a href="<?php echo e((string) $group['whatsapp_join_url']); ?>" target="_blank" rel="noopener">WhatsApp-Beitritts-Link öffnen</a></p>
+                <?php endif; ?>
                 <p>Aktive Sportler: <?php echo e((string) $group['active_athletes']); ?></p>
                 <p>Übungsleiter: <?php echo e((string) $group['coach_count']); ?> | Assistenten: <?php echo e((string) $group['assistant_count']); ?></p>
 
@@ -980,6 +1029,13 @@ if ($user['role'] === 'geschaeftsstelle') {
                     <input name="name" value="<?php echo e((string) $group['name']); ?>" required>
                     <label>Beschreibung</label>
                     <textarea name="description"><?php echo e((string) ($group['description'] ?? '')); ?></textarea>
+                    <label>WhatsApp-Beitritts-Link</label>
+                    <input
+                        name="whatsapp_join_url"
+                        type="url"
+                        placeholder="https://chat.whatsapp.com/..."
+                        value="<?php echo e((string) ($group['whatsapp_join_url'] ?? '')); ?>"
+                    >
                     <button type="submit">Gruppendaten speichern</button>
                 </form>
 
@@ -1213,7 +1269,7 @@ if ($allowedGroupIds === []) {
 }
 
 $placeholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
-$stmt = $pdo->prepare("SELECT id, name, description FROM training_groups WHERE id IN ({$placeholders}) ORDER BY name");
+$stmt = $pdo->prepare("SELECT id, name, description, whatsapp_join_url FROM training_groups WHERE id IN ({$placeholders}) ORDER BY name");
 $stmt->execute($allowedGroupIds);
 $groups = $stmt->fetchAll();
 
@@ -1277,6 +1333,9 @@ foreach ($groups as $groupItem) {
     <section class="card" style="margin-bottom:14px">
         <h2><?php echo e((string) $group['name']); ?></h2>
         <p class="muted"><?php echo e((string) ($group['description'] ?? '')); ?></p>
+        <?php if ((string) ($group['whatsapp_join_url'] ?? '') !== ''): ?>
+            <p><a href="<?php echo e((string) $group['whatsapp_join_url']); ?>" target="_blank" rel="noopener">WhatsApp-Beitritts-Link öffnen</a></p>
+        <?php endif; ?>
         <?php if ($user['role'] === 'uebungsleiter'): ?>
             <?php $groupDialogId = 'group-edit-' . (int) $group['id']; ?>
             <?php $isOpenGroupDialog = $groupEditDialogId === $groupDialogId; ?>
@@ -1306,6 +1365,14 @@ foreach ($groups as $groupItem) {
                     >
                     <label for="group_description_<?php echo e((string) $group['id']); ?>">Beschreibung</label>
                     <textarea id="group_description_<?php echo e((string) $group['id']); ?>" name="description"><?php echo e($isOpenGroupDialog && isset($_POST['description']) ? trim((string) $_POST['description']) : (string) ($group['description'] ?? '')); ?></textarea>
+                    <label for="group_whatsapp_join_url_<?php echo e((string) $group['id']); ?>">WhatsApp-Beitritts-Link</label>
+                    <input
+                        id="group_whatsapp_join_url_<?php echo e((string) $group['id']); ?>"
+                        name="whatsapp_join_url"
+                        type="url"
+                        placeholder="https://chat.whatsapp.com/..."
+                        value="<?php echo e($isOpenGroupDialog && isset($_POST['whatsapp_join_url']) ? trim((string) $_POST['whatsapp_join_url']) : (string) ($group['whatsapp_join_url'] ?? '')); ?>"
+                    >
                     <div class="inline-form" style="justify-content:flex-end">
                         <button type="submit">Speichern</button>
                         <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($groupDialogId); ?>')">Schließen</button>

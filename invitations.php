@@ -70,17 +70,8 @@ if (request_is_post()) {
 
         $groupId = (int) ($_POST['group_id'] ?? 0);
         $expiresAtDate = trim((string) ($_POST['expires_at'] ?? ''));
-        $groupJoinUrlRaw = trim((string) ($_POST['group_join_url'] ?? ''));
-        $groupJoinUrl = $groupJoinUrlRaw === '' ? null : $groupJoinUrlRaw;
         if (!in_array($groupId, $allowedGroupIds, true)) {
             throw new RuntimeException('Keine Berechtigung für diese Gruppe.');
-        }
-        if ($groupJoinUrl !== null) {
-            $isValidUrl = filter_var($groupJoinUrl, FILTER_VALIDATE_URL) !== false;
-            $scheme = (string) parse_url($groupJoinUrl, PHP_URL_SCHEME);
-            if (!$isValidUrl || !in_array(strtolower($scheme), ['http', 'https'], true)) {
-                throw new RuntimeException('Der Gruppen-Link muss eine gültige URL mit http:// oder https:// sein.');
-            }
         }
 
         if ($expiresAtDate === '') {
@@ -94,14 +85,13 @@ if (request_is_post()) {
 
         $token = bin2hex(random_bytes(16));
         $stmt = $pdo->prepare(
-            'INSERT INTO invitations (group_id, token, expires_at, group_join_url, multi_use, created_by_role, created_by_id)
-             VALUES (:group_id, :token, :expires_at, :group_join_url, 1, :created_by_role, :created_by_id)'
+            'INSERT INTO invitations (group_id, token, expires_at, multi_use, created_by_role, created_by_id)
+             VALUES (:group_id, :token, :expires_at, 1, :created_by_role, :created_by_id)'
         );
         $stmt->execute([
             'group_id' => $groupId,
             'token' => $token,
             'expires_at' => $expires->format('Y-m-d H:i:s'),
-            'group_join_url' => $groupJoinUrl,
             'created_by_role' => $user['role'],
             'created_by_id' => $user['id'],
         ]);
@@ -110,7 +100,7 @@ if (request_is_post()) {
             'create',
             'invitation',
             (int) $pdo->lastInsertId(),
-            ['group_id' => $groupId, 'expires_at' => $expires->format('Y-m-d'), 'group_join_url' => $groupJoinUrl]
+            ['group_id' => $groupId, 'expires_at' => $expires->format('Y-m-d')]
         );
         set_flash('success', 'Einladung erstellt.');
         redirect('invitations.php');
@@ -169,17 +159,6 @@ render_header('Einladungen / QR-Code', $user);
                 <label for="expires_at">Ablaufdatum</label>
                 <input id="expires_at" name="expires_at" type="date" value="<?php echo e((string) ($_POST['expires_at'] ?? (new DateTimeImmutable('+14 days'))->format('Y-m-d'))); ?>">
             </div>
-            <div>
-                <label for="group_join_url">Gruppen-Link (optional)</label>
-                <input
-                    id="group_join_url"
-                    name="group_join_url"
-                    type="url"
-                    placeholder="https://chat.whatsapp.com/..."
-                    value="<?php echo e((string) ($_POST['group_join_url'] ?? '')); ?>"
-                >
-                <small class="muted">Wird Sportlern nach erfolgreicher Anmeldung angezeigt.</small>
-            </div>
         </div>
         <button type="submit">Einladung erzeugen</button>
     </form>
@@ -205,9 +184,6 @@ render_header('Einladungen / QR-Code', $user);
             <p>Ablauf: <?php echo e((string) $invite['expires_at']); ?></p>
             <p>Nutzungen: <?php echo e((string) $invite['usage_count']); ?></p>
             <p><a href="<?php echo e($link); ?>" target="_blank" rel="noopener">Einladungslink öffnen</a></p>
-            <?php if (trim((string) ($invite['group_join_url'] ?? '')) !== ''): ?>
-                <p><a href="<?php echo e((string) $invite['group_join_url']); ?>" target="_blank" rel="noopener">Gruppen-Link öffnen</a></p>
-            <?php endif; ?>
             <img class="qr-box" src="<?php echo e($qrUrl); ?>" alt="QR Code">
             <small>Der QR-Code enthält den Token-Link.</small>
             <?php if ($canDeleteInvite): ?>
