@@ -13,6 +13,30 @@ if (app_is_installed()) {
 
 $errors = [];
 
+function generate_setup_unique_office_username(PDO $pdo, string $firstName, string $lastName): string
+{
+    $rawBase = normalize_name($firstName . '.' . $lastName);
+    $base = preg_replace('/[^a-z0-9._-]+/i', '', $rawBase);
+    $base = trim((string) $base, '.-_');
+    if ($base === '') {
+        $base = 'office';
+    }
+    $base = substr($base, 0, 56);
+
+    $checkStmt = $pdo->prepare('SELECT id FROM offices WHERE username = :username LIMIT 1');
+    $candidate = $base;
+    $suffix = 1;
+    while (true) {
+        $checkStmt->execute(['username' => $candidate]);
+        if (!$checkStmt->fetchColumn()) {
+            return $candidate;
+        }
+        $suffixText = '-' . $suffix;
+        $candidate = substr($base, 0, 64 - strlen($suffixText)) . $suffixText;
+        $suffix++;
+    }
+}
+
 if (request_is_post()) {
     verify_csrf_or_fail();
 
@@ -23,7 +47,6 @@ if (request_is_post()) {
     $dbPass = (string) ($_POST['db_pass'] ?? '');
 
     $clubName = old_input('club_name');
-    $officeUser = old_input('office_user');
     $officePassword = (string) ($_POST['office_password'] ?? '');
     $officeFirst = old_input('office_first_name');
     $officeLast = old_input('office_last_name');
@@ -37,9 +60,6 @@ if (request_is_post()) {
     }
     if ($dbPort < 1 || $dbPort > 65535) {
         $errors[] = 'DB Port ist ungültig.';
-    }
-    if ($officeUser === '' || strlen($officeUser) > 64) {
-        $errors[] = 'Benutzername für Geschäftsstelle fehlt oder ist zu lang.';
     }
     if ($officePassword === '' || strlen($officePassword) < 8) {
         $errors[] = 'Passwort für Geschäftsstelle muss mindestens 8 Zeichen haben.';
@@ -247,12 +267,13 @@ if (request_is_post()) {
             $hasOffice = (bool) $existingOfficeStmt->fetchColumn();
 
             if (!$hasOffice) {
+                $generatedOfficeUsername = generate_setup_unique_office_username($serverPdo, $officeFirst, $officeLast);
                 $officeStmt = $serverPdo->prepare(
                     'INSERT INTO offices (username, password_hash, first_name, last_name, birthdate)
                      VALUES (:username, :password_hash, :first_name, :last_name, :birthdate)'
                 );
                 $officeStmt->execute([
-                    'username' => $officeUser,
+                    'username' => $generatedOfficeUsername,
                     'password_hash' => password_hash($officePassword, PASSWORD_DEFAULT),
                     'first_name' => $officeFirst,
                     'last_name' => $officeLast,
@@ -338,10 +359,6 @@ if (request_is_post()) {
 
             <h3>Erste Geschäftsstelle</h3>
             <div class="two-col">
-                <div>
-                    <label for="office_user">Benutzername</label>
-                    <input id="office_user" name="office_user" value="<?php echo e(old_input('office_user')); ?>" required>
-                </div>
                 <div>
                     <label for="office_password">Passwort</label>
                     <input id="office_password" name="office_password" type="password" required>

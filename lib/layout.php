@@ -33,8 +33,7 @@ function navigation_items(?array $user): array
     }
 
     if ($role === 'geschaeftsstelle') {
-        $items[] = ['href' => 'staff.php?type=uebungsleiter', 'label' => 'Übungsleiter CRUD'];
-        $items[] = ['href' => 'staff.php?type=assistent', 'label' => 'Assistenten CRUD'];
+        $items[] = ['href' => 'staff.php?type=geschaeftsstelle', 'label' => 'Mitarbeitende'];
         $items[] = ['href' => 'participants.php', 'label' => 'Teilnehmerlisten'];
         $items[] = ['href' => 'logs.php', 'label' => 'Protokoll'];
     }

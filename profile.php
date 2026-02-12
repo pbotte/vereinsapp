@@ -113,16 +113,16 @@ render_header('Profil', $user);
             <section class="profile-section profile-readonly">
                 <h3 class="profile-section-title">Konto</h3>
                 <div class="two-col">
-                    <?php if ($user['role'] === 'geschaeftsstelle'): ?>
-                        <div>
-                            <label>Benutzername</label>
-                            <input value="<?php echo e((string) $user['username']); ?>" readonly>
-                        </div>
-                    <?php else: ?>
+                    <?php if ($user['role'] !== 'geschaeftsstelle'): ?>
                         <div>
                             <label>VereinsMitgliedsID</label>
                             <input value="<?php echo e((string) ($user['club_member_id'] ?? '')); ?>" readonly>
                             <small>Kann nur durch Geschäftsstelle gesetzt werden.</small>
+                        </div>
+                    <?php else: ?>
+                        <div>
+                            <label>Rolle</label>
+                            <input value="Geschäftsstelle" readonly>
                         </div>
                     <?php endif; ?>
                 </div>

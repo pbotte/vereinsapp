@@ -185,7 +185,7 @@ render_header('Einladungen / QR-Code', $user);
             <p>Nutzungen: <?php echo e((string) $invite['usage_count']); ?></p>
             <p><a href="<?php echo e($link); ?>" target="_blank" rel="noopener">Einladungslink öffnen</a></p>
             <img class="qr-box" src="<?php echo e($qrUrl); ?>" alt="QR Code">
-            <small>Der QR-Code enthält den Token-Link.</small>
+            
             <?php if ($canDeleteInvite): ?>
                 <form method="post" style="margin-top:10px" onsubmit="return confirm('Einladung wirklich löschen?');">
                     <?php echo csrf_field(); ?>

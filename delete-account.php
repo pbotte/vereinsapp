@@ -34,8 +34,8 @@ if (request_is_post()) {
 render_header('Konto löschen', $user);
 ?>
 <div class="form-card">
-    <h2>Eigenes Konto hart löschen</h2>
-    <p>Die Löschung entfernt dein Konto und alle direkten Zuordnungen dauerhaft.</p>
+    <h2>Eigenes Konto für immer löschen</h2>
+    <p>Die Löschung entfernt dein Konto und alle Eintragungen in Übungsgruppen dauerhaft.</p>
 
     <?php foreach ($errors as $error): ?>
         <div class="flash flash-error"><?php echo e($error); ?></div>
@@ -43,8 +43,8 @@ render_header('Konto löschen', $user);
 
     <form method="post">
         <?php echo csrf_field(); ?>
-        <label><input type="checkbox" name="confirm_one" value="ja"> Ich möchte mein Konto wirklich löschen.</label>
-        <label><input type="checkbox" name="confirm_two" value="ja"> Ich habe verstanden, dass das nicht rückgängig ist.</label>
+        <label><input type="checkbox" name="confirm_one" value="ja"> Ich möchte mein Konto wirklich löschen. Damit werde ich auch aus allen Gruppenlisten ausgetragen.</label>
+        <label><input type="checkbox" name="confirm_two" value="ja"> Ich habe verstanden, dass das sich das nicht rückgängig machen lässt.</label>
         <div>
             <label for="password">Passwort zur Bestätigung</label>
             <input id="password" name="password" type="password" required>

@@ -16,6 +16,7 @@ $types = [
         'assignment_table' => 'group_coaches',
         'assignment_col' => 'coach_id',
         'has_parents' => false,
+        'has_club_member_id' => true,
     ],
     'assistent' => [
         'table' => 'assistants',
@@ -23,6 +24,15 @@ $types = [
         'assignment_table' => 'group_assistants',
         'assignment_col' => 'assistant_id',
         'has_parents' => true,
+        'has_club_member_id' => true,
+    ],
+    'geschaeftsstelle' => [
+        'table' => 'offices',
+        'label' => 'Geschäftsstelle',
+        'assignment_table' => null,
+        'assignment_col' => null,
+        'has_parents' => false,
+        'has_club_member_id' => false,
     ],
 ];
 
@@ -30,6 +40,30 @@ if (!isset($types[$type])) {
     $type = 'uebungsleiter';
 }
 $meta = $types[$type];
+
+function generate_unique_office_username(PDO $pdo, string $firstName, string $lastName): string
+{
+    $rawBase = normalize_name($firstName . '.' . $lastName);
+    $base = preg_replace('/[^a-z0-9._-]+/i', '', $rawBase);
+    $base = trim((string) $base, '.-_');
+    if ($base === '') {
+        $base = 'office';
+    }
+    $base = substr($base, 0, 56);
+
+    $checkStmt = $pdo->prepare('SELECT id FROM offices WHERE username = :username LIMIT 1');
+    $candidate = $base;
+    $suffix = 1;
+    while (true) {
+        $checkStmt->execute(['username' => $candidate]);
+        if (!$checkStmt->fetchColumn()) {
+            return $candidate;
+        }
+        $suffixText = '-' . $suffix;
+        $candidate = substr($base, 0, 64 - strlen($suffixText)) . $suffixText;
+        $suffix++;
+    }
+}
 
 if (request_is_post()) {
     verify_csrf_or_fail();
@@ -40,7 +74,6 @@ if (request_is_post()) {
             $firstName = trim((string) ($_POST['first_name'] ?? ''));
             $lastName = trim((string) ($_POST['last_name'] ?? ''));
             $birthdate = trim((string) ($_POST['birthdate'] ?? ''));
-            $clubMemberId = trim((string) ($_POST['club_member_id'] ?? ''));
 
             if ($firstName === '' || $lastName === '' || $birthdate === '') {
                 throw new RuntimeException('Vorname, Nachname und Geburtsdatum sind Pflicht.');
@@ -49,7 +82,6 @@ if (request_is_post()) {
             $id = (int) ($_POST['id'] ?? 0);
 
             $payload = [
-                'club_member_id' => $clubMemberId !== '' ? $clubMemberId : null,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'birthdate' => $birthdate,
@@ -60,6 +92,10 @@ if (request_is_post()) {
                 'email' => trim((string) ($_POST['email'] ?? '')) ?: null,
                 'notes' => trim((string) ($_POST['notes'] ?? '')) ?: null,
             ];
+            if ($meta['has_club_member_id']) {
+                $clubMemberId = trim((string) ($_POST['club_member_id'] ?? ''));
+                $payload['club_member_id'] = $clubMemberId !== '' ? $clubMemberId : null;
+            }
             if ($meta['has_parents']) {
                 $payload['mother_name'] = trim((string) ($_POST['mother_name'] ?? '')) ?: null;
                 $payload['mother_mobile'] = trim((string) ($_POST['mother_mobile'] ?? '')) ?: null;
@@ -83,6 +119,17 @@ if (request_is_post()) {
                             $meta['table']
                         )
                     );
+                } elseif ($meta['table'] === 'offices') {
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO offices (
+                            username, password_hash, must_change_password,
+                            first_name, last_name, birthdate, street, zip, city, mobile, email, notes
+                        ) VALUES (
+                            :username, :password_hash, 0,
+                            :first_name, :last_name, :birthdate, :street, :zip, :city, :mobile, :email, :notes
+                        )'
+                    );
+                    $payload['username'] = generate_unique_office_username($pdo, $firstName, $lastName);
                 } else {
                     $stmt = $pdo->prepare(
                         sprintf(
@@ -139,6 +186,20 @@ if (request_is_post()) {
                             $meta['table']
                         )
                     );
+                } elseif ($meta['table'] === 'offices') {
+                    $stmt = $pdo->prepare(
+                        'UPDATE offices SET
+                            first_name = :first_name,
+                            last_name = :last_name,
+                            birthdate = :birthdate,
+                            street = :street,
+                            zip = :zip,
+                            city = :city,
+                            mobile = :mobile,
+                            email = :email,
+                            notes = :notes
+                         WHERE id = :id'
+                    );
                 } else {
                     $stmt = $pdo->prepare(
                         sprintf(
@@ -173,13 +234,26 @@ if (request_is_post()) {
                 throw new RuntimeException('Datensatz fehlt für Löschung.');
             }
 
-            $checkStmt = $pdo->prepare(
-                sprintf('SELECT COUNT(*) FROM %s WHERE %s = :id', $meta['assignment_table'], $meta['assignment_col'])
-            );
-            $checkStmt->execute(['id' => $id]);
-            $inGroup = (int) $checkStmt->fetchColumn();
-            if ($inGroup > 0) {
-                throw new RuntimeException('Löschen nicht erlaubt: Datensatz ist noch Gruppen zugeordnet.');
+            if ($meta['assignment_table'] !== null && $meta['assignment_col'] !== null) {
+                $checkStmt = $pdo->prepare(
+                    sprintf('SELECT COUNT(*) FROM %s WHERE %s = :id', $meta['assignment_table'], $meta['assignment_col'])
+                );
+                $checkStmt->execute(['id' => $id]);
+                $inGroup = (int) $checkStmt->fetchColumn();
+                if ($inGroup > 0) {
+                    throw new RuntimeException('Löschen nicht erlaubt: Datensatz ist noch Gruppen zugeordnet.');
+                }
+            }
+
+            if ($meta['table'] === 'offices') {
+                if ($id === (int) $user['id']) {
+                    throw new RuntimeException('Das eigene Geschäftsstelle-Konto kann hier nicht gelöscht werden.');
+                }
+                $countStmt = $pdo->query('SELECT COUNT(*) FROM offices');
+                $officeCount = (int) $countStmt->fetchColumn();
+                if ($officeCount <= 1) {
+                    throw new RuntimeException('Mindestens ein Geschäftsstelle-Konto muss bestehen bleiben.');
+                }
             }
 
             $stmt = $pdo->prepare(sprintf('DELETE FROM %s WHERE id = :id', $meta['table']));
@@ -203,9 +277,10 @@ if ($editId > 0) {
 
 $listStmt = $pdo->query(
     sprintf(
-        'SELECT id, club_member_id, first_name, last_name, birthdate, mobile, email
+        'SELECT id, first_name, last_name, birthdate, mobile, email%s
          FROM %s
          ORDER BY last_name, first_name',
+        $meta['has_club_member_id'] ? ', club_member_id' : '',
         $meta['table']
     )
 );
@@ -219,6 +294,7 @@ render_header($meta['label'] . ' CRUD', $user);
 <div class="inline-form" style="margin-bottom:14px">
     <a class="btn <?php echo $type === 'uebungsleiter' ? '' : 'btn-secondary'; ?>" href="staff.php?type=uebungsleiter">Übungsleiter</a>
     <a class="btn <?php echo $type === 'assistent' ? '' : 'btn-secondary'; ?>" href="staff.php?type=assistent">Assistenten</a>
+    <a class="btn <?php echo $type === 'geschaeftsstelle' ? '' : 'btn-secondary'; ?>" href="staff.php?type=geschaeftsstelle">Geschäftsstelle</a>
 </div>
 
 <div class="form-card">
@@ -231,10 +307,12 @@ render_header($meta['label'] . ' CRUD', $user);
         <?php endif; ?>
 
         <div class="two-col">
-            <div>
-                <label for="club_member_id">VereinsMitgliedsID</label>
-                <input id="club_member_id" name="club_member_id" value="<?php echo e((string) ($editRecord['club_member_id'] ?? '')); ?>">
-            </div>
+            <?php if ($meta['has_club_member_id']): ?>
+                <div>
+                    <label for="club_member_id">VereinsMitgliedsID</label>
+                    <input id="club_member_id" name="club_member_id" value="<?php echo e((string) ($editRecord['club_member_id'] ?? '')); ?>">
+                </div>
+            <?php endif; ?>
             <div>
                 <label for="first_name">Vorname *</label>
                 <input id="first_name" name="first_name" value="<?php echo e((string) ($editRecord['first_name'] ?? '')); ?>" required>
@@ -305,7 +383,9 @@ render_header($meta['label'] . ' CRUD', $user);
         <thead>
         <tr>
             <th>Name</th>
-            <th>MitgliedsID</th>
+            <?php if ($meta['has_club_member_id']): ?>
+                <th>MitgliedsID</th>
+            <?php endif; ?>
             <th>Geburtsdatum</th>
             <th>Kontakt</th>
             <th>Aktionen</th>
@@ -315,7 +395,9 @@ render_header($meta['label'] . ' CRUD', $user);
         <?php foreach ($records as $record): ?>
             <tr>
                 <td><?php echo e((string) $record['last_name'] . ', ' . $record['first_name']); ?></td>
-                <td><?php echo e((string) ($record['club_member_id'] ?? '')); ?></td>
+                <?php if ($meta['has_club_member_id']): ?>
+                    <td><?php echo e((string) ($record['club_member_id'] ?? '')); ?></td>
+                <?php endif; ?>
                 <td><?php echo e((string) $record['birthdate']); ?></td>
                 <td>
                     <?php echo e((string) ($record['mobile'] ?? '')); ?><br>

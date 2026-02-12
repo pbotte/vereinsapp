@@ -20,6 +20,9 @@ $assistantDialogToOpen = null;
 $assistantDuplicate = null;
 $manualAllowedGroupIds = allowed_group_ids_for_user($pdo, $user);
 $manualGroups = [];
+$canManageAssistants = in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true);
+$assistantAuditSource = 'groups_' . (string) $user['role'];
+$canManageCoaches = $user['role'] === 'geschaeftsstelle';
 
 function normalize_group_whatsapp_join_url(string $rawUrl): ?string
 {
@@ -315,7 +318,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'create_assistant
     $assistantDialogToOpen = 'assistant-create-' . $groupId;
 
     try {
-        if ($user['role'] !== 'uebungsleiter') {
+        if (!$canManageAssistants) {
             throw new RuntimeException('Keine Berechtigung zum Anlegen von Assistenten.');
         }
         if (!in_array($groupId, $manualAllowedGroupIds, true)) {
@@ -374,13 +377,13 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'create_assistant
                 'notes' => trim((string) ($_POST['notes'] ?? '')) ?: null,
             ]);
             $assistantId = (int) $pdo->lastInsertId();
-            audit_log('create', 'assistant', $assistantId, ['source' => 'groups_uebungsleiter']);
+            audit_log('create', 'assistant', $assistantId, ['source' => $assistantAuditSource]);
             $assignStmt = $pdo->prepare('INSERT IGNORE INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
             $assignStmt->execute([
                 'group_id' => $groupId,
                 'assistant_id' => $assistantId,
             ]);
-            audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+            audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => $assistantAuditSource]);
             set_flash('success', 'Assistent wurde angelegt und zugeordnet. Initialpasswort: ' . $initialPassword);
             redirect('groups.php?group_id=' . $groupId);
         }
@@ -396,7 +399,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_detected_
     $assistantDialogToOpen = 'assistant-create-' . $groupId;
 
     try {
-        if ($user['role'] !== 'uebungsleiter') {
+        if (!$canManageAssistants) {
             throw new RuntimeException('Keine Berechtigung zur Assistenten-Zuordnung.');
         }
         if (!in_array($groupId, $manualAllowedGroupIds, true)) {
@@ -420,7 +423,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_detected_
             'assistant_id' => $assistantId,
         ]);
 
-        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => $assistantAuditSource]);
         if ($assignStmt->rowCount() > 0) {
             set_flash('success', 'Bestehender Assistent wurde der Gruppe zugeordnet.');
         } else {
@@ -439,7 +442,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_existing_
     $assistantDialogToOpen = 'assistant-assign-' . $groupId;
 
     try {
-        if ($user['role'] !== 'uebungsleiter') {
+        if (!$canManageAssistants) {
             throw new RuntimeException('Keine Berechtigung zur Assistenten-Zuordnung.');
         }
         if (!in_array($groupId, $manualAllowedGroupIds, true)) {
@@ -463,7 +466,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_existing_
             'assistant_id' => $assistantId,
         ]);
 
-        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => $assistantAuditSource]);
         set_flash('success', 'Assistent wurde der Gruppe zugeordnet.');
         redirect('groups.php?group_id=' . $groupId);
     } catch (Throwable $e) {
@@ -477,7 +480,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'remove_assistant
     $groupId = (int) ($_POST['group_id'] ?? 0);
 
     try {
-        if ($user['role'] !== 'uebungsleiter') {
+        if (!$canManageAssistants) {
             throw new RuntimeException('Keine Berechtigung zum Entfernen von Assistenten.');
         }
         if (!in_array($groupId, $manualAllowedGroupIds, true)) {
@@ -495,8 +498,90 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'remove_assistant
             'assistant_id' => $assistantId,
         ]);
 
-        audit_log('update', 'group_assistant_assignment_remove', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        audit_log('update', 'group_assistant_assignment_remove', $groupId, ['assistant_id' => $assistantId, 'source' => $assistantAuditSource]);
         set_flash('success', 'Assistent wurde aus der Gruppe entfernt.');
+        redirect('groups.php?group_id=' . $groupId);
+    } catch (Throwable $e) {
+        set_flash('error', $e->getMessage());
+        if ($groupId > 0 && in_array($groupId, $manualAllowedGroupIds, true)) {
+            redirect('groups.php?group_id=' . $groupId);
+        }
+        redirect('groups.php');
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'add_coach_to_group') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+
+    try {
+        if (!$canManageCoaches) {
+            throw new RuntimeException('Keine Berechtigung zur Übungsleiter-Zuordnung.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung für diese Gruppe.');
+        }
+
+        $coachId = (int) ($_POST['coach_id'] ?? 0);
+        if ($coachId < 1) {
+            throw new RuntimeException('Bitte einen Übungsleiter auswählen.');
+        }
+
+        $coachExistsStmt = $pdo->prepare('SELECT id FROM coaches WHERE id = :id LIMIT 1');
+        $coachExistsStmt->execute(['id' => $coachId]);
+        if (!$coachExistsStmt->fetchColumn()) {
+            throw new RuntimeException('Übungsleiter wurde nicht gefunden.');
+        }
+
+        $assignStmt = $pdo->prepare('INSERT IGNORE INTO group_coaches (group_id, coach_id) VALUES (:group_id, :coach_id)');
+        $assignStmt->execute([
+            'group_id' => $groupId,
+            'coach_id' => $coachId,
+        ]);
+
+        audit_log('update', 'group_coach_assignment_add', $groupId, ['coach_id' => $coachId, 'source' => 'groups_geschaeftsstelle']);
+        if ($assignStmt->rowCount() > 0) {
+            set_flash('success', 'Übungsleiter wurde der Gruppe zugeordnet.');
+        } else {
+            set_flash('success', 'Übungsleiter ist dieser Gruppe bereits zugeordnet.');
+        }
+        redirect('groups.php?group_id=' . $groupId);
+    } catch (Throwable $e) {
+        set_flash('error', $e->getMessage());
+        if ($groupId > 0 && in_array($groupId, $manualAllowedGroupIds, true)) {
+            redirect('groups.php?group_id=' . $groupId);
+        }
+        redirect('groups.php');
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'remove_coach_from_group') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+
+    try {
+        if (!$canManageCoaches) {
+            throw new RuntimeException('Keine Berechtigung zum Entfernen von Übungsleitern.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung für diese Gruppe.');
+        }
+
+        $coachId = (int) ($_POST['coach_id'] ?? 0);
+        if ($coachId < 1) {
+            throw new RuntimeException('Ungültiger Übungsleiter.');
+        }
+
+        $deleteStmt = $pdo->prepare('DELETE FROM group_coaches WHERE group_id = :group_id AND coach_id = :coach_id');
+        $deleteStmt->execute([
+            'group_id' => $groupId,
+            'coach_id' => $coachId,
+        ]);
+
+        audit_log('update', 'group_coach_assignment_remove', $groupId, ['coach_id' => $coachId, 'source' => 'groups_geschaeftsstelle']);
+        set_flash('success', 'Übungsleiter wurde aus der Gruppe entfernt.');
         redirect('groups.php?group_id=' . $groupId);
     } catch (Throwable $e) {
         set_flash('error', $e->getMessage());
@@ -751,13 +836,13 @@ function render_athlete_edit_dialog(
     <?php
 }
 
-if (
-    $user['role'] === 'geschaeftsstelle'
-    && request_is_post()
-    && !in_array((string) ($_POST['action'] ?? ''), ['create_or_attach', 'update_athlete'], true)
-) {
-    verify_csrf_or_fail();
+if ($user['role'] === 'geschaeftsstelle' && request_is_post()) {
     $action = (string) ($_POST['action'] ?? '');
+    if (!in_array($action, ['create_group', 'delete_group'], true)) {
+        $action = '';
+    } else {
+        verify_csrf_or_fail();
+    }
 
     try {
         if ($action === 'create_group') {
@@ -782,31 +867,6 @@ if (
             redirect('groups.php');
         }
 
-        if ($action === 'update_group') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            $name = trim((string) ($_POST['name'] ?? ''));
-            $description = trim((string) ($_POST['description'] ?? ''));
-            $whatsappJoinUrl = normalize_group_whatsapp_join_url((string) ($_POST['whatsapp_join_url'] ?? ''));
-            if ($groupId < 1 || $name === '') {
-                throw new RuntimeException('Ungültige Eingabe für Gruppenupdate.');
-            }
-
-            $stmt = $pdo->prepare(
-                'UPDATE training_groups
-                 SET name = :name, description = :description, whatsapp_join_url = :whatsapp_join_url
-                 WHERE id = :id'
-            );
-            $stmt->execute([
-                'name' => $name,
-                'description' => $description === '' ? null : $description,
-                'whatsapp_join_url' => $whatsappJoinUrl,
-                'id' => $groupId,
-            ]);
-            audit_log('update', 'group', $groupId);
-            set_flash('success', 'Gruppe aktualisiert.');
-            redirect('groups.php');
-        }
-
         if ($action === 'delete_group') {
             $groupId = (int) ($_POST['group_id'] ?? 0);
             if ($groupId < 1) {
@@ -826,104 +886,6 @@ if (
             set_flash('success', 'Gruppe gelöscht.');
             redirect('groups.php');
         }
-
-        if ($action === 'assign_staff') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            if ($groupId < 1) {
-                throw new RuntimeException('Ungültige Gruppe für Zuordnung.');
-            }
-
-            $coachIds = array_map('intval', (array) ($_POST['coach_ids'] ?? []));
-            $assistantIds = array_map('intval', (array) ($_POST['assistant_ids'] ?? []));
-
-            $pdo->beginTransaction();
-            $stmt = $pdo->prepare('DELETE FROM group_coaches WHERE group_id = :group_id');
-            $stmt->execute(['group_id' => $groupId]);
-            $stmt = $pdo->prepare('DELETE FROM group_assistants WHERE group_id = :group_id');
-            $stmt->execute(['group_id' => $groupId]);
-
-            if ($coachIds !== []) {
-                $insert = $pdo->prepare('INSERT INTO group_coaches (group_id, coach_id) VALUES (:group_id, :coach_id)');
-                foreach ($coachIds as $coachId) {
-                    if ($coachId > 0) {
-                        $insert->execute(['group_id' => $groupId, 'coach_id' => $coachId]);
-                    }
-                }
-            }
-
-            if ($assistantIds !== []) {
-                $insert = $pdo->prepare('INSERT INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
-                foreach ($assistantIds as $assistantId) {
-                    if ($assistantId > 0) {
-                        $insert->execute(['group_id' => $groupId, 'assistant_id' => $assistantId]);
-                    }
-                }
-            }
-
-            $pdo->commit();
-            audit_log('update', 'group_staff_assignment', $groupId, [
-                'coach_ids' => $coachIds,
-                'assistant_ids' => $assistantIds,
-            ]);
-            set_flash('success', 'Zuordnungen gespeichert.');
-            redirect('groups.php');
-        }
-
-        if ($action === 'add_coach_assignment') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            $coachId = (int) ($_POST['coach_id'] ?? 0);
-            if ($groupId < 1 || $coachId < 1) {
-                throw new RuntimeException('Ungültige Eingabe für Übungsleiter-Zuordnung.');
-            }
-
-            $stmt = $pdo->prepare('INSERT IGNORE INTO group_coaches (group_id, coach_id) VALUES (:group_id, :coach_id)');
-            $stmt->execute(['group_id' => $groupId, 'coach_id' => $coachId]);
-            audit_log('update', 'group_coach_assignment_add', $groupId, ['coach_id' => $coachId]);
-            set_flash('success', 'Übungsleiter wurde zugeordnet.');
-            redirect('groups.php');
-        }
-
-        if ($action === 'remove_coach_assignment') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            $coachId = (int) ($_POST['coach_id'] ?? 0);
-            if ($groupId < 1 || $coachId < 1) {
-                throw new RuntimeException('Ungültige Eingabe für Übungsleiter-Entfernung.');
-            }
-
-            $stmt = $pdo->prepare('DELETE FROM group_coaches WHERE group_id = :group_id AND coach_id = :coach_id');
-            $stmt->execute(['group_id' => $groupId, 'coach_id' => $coachId]);
-            audit_log('update', 'group_coach_assignment_remove', $groupId, ['coach_id' => $coachId]);
-            set_flash('success', 'Übungsleiter wurde entfernt.');
-            redirect('groups.php');
-        }
-
-        if ($action === 'add_assistant_assignment') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            $assistantId = (int) ($_POST['assistant_id'] ?? 0);
-            if ($groupId < 1 || $assistantId < 1) {
-                throw new RuntimeException('Ungültige Eingabe für Assistenten-Zuordnung.');
-            }
-
-            $stmt = $pdo->prepare('INSERT IGNORE INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
-            $stmt->execute(['group_id' => $groupId, 'assistant_id' => $assistantId]);
-            audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId]);
-            set_flash('success', 'Assistent wurde zugeordnet.');
-            redirect('groups.php');
-        }
-
-        if ($action === 'remove_assistant_assignment') {
-            $groupId = (int) ($_POST['group_id'] ?? 0);
-            $assistantId = (int) ($_POST['assistant_id'] ?? 0);
-            if ($groupId < 1 || $assistantId < 1) {
-                throw new RuntimeException('Ungültige Eingabe für Assistenten-Entfernung.');
-            }
-
-            $stmt = $pdo->prepare('DELETE FROM group_assistants WHERE group_id = :group_id AND assistant_id = :assistant_id');
-            $stmt->execute(['group_id' => $groupId, 'assistant_id' => $assistantId]);
-            audit_log('update', 'group_assistant_assignment_remove', $groupId, ['assistant_id' => $assistantId]);
-            set_flash('success', 'Assistent wurde entfernt.');
-            redirect('groups.php');
-        }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -935,335 +897,6 @@ if (
         }
         $errors[] = $e->getMessage();
     }
-}
-
-if (false && $user['role'] === 'geschaeftsstelle') {
-    $groups = $pdo->query(
-        'SELECT g.*, 
-            (SELECT COUNT(*) FROM athlete_group_memberships m WHERE m.group_id = g.id AND m.left_at IS NULL) AS active_athletes,
-            (SELECT COUNT(*) FROM group_coaches gc WHERE gc.group_id = g.id) AS coach_count,
-            (SELECT COUNT(*) FROM group_assistants ga WHERE ga.group_id = g.id) AS assistant_count
-         FROM training_groups g
-         ORDER BY g.name'
-    )->fetchAll();
-
-    $coaches = $pdo->query('SELECT id, first_name, last_name FROM coaches ORDER BY last_name, first_name')->fetchAll();
-    $assistants = $pdo->query('SELECT id, first_name, last_name FROM assistants ORDER BY last_name, first_name')->fetchAll();
-    $coachesById = [];
-    foreach ($coaches as $coach) {
-        $coachesById[(int) $coach['id']] = $coach;
-    }
-    $assistantsById = [];
-    foreach ($assistants as $assistant) {
-        $assistantsById[(int) $assistant['id']] = $assistant;
-    }
-
-    $coachAssignments = [];
-    foreach ($pdo->query('SELECT group_id, coach_id FROM group_coaches') as $row) {
-        $coachAssignments[(int) $row['group_id']][] = (int) $row['coach_id'];
-    }
-
-    $assistantAssignments = [];
-    foreach ($pdo->query('SELECT group_id, assistant_id FROM group_assistants') as $row) {
-        $assistantAssignments[(int) $row['group_id']][] = (int) $row['assistant_id'];
-    }
-
-    render_header('Gruppenverwaltung', $user);
-    ?>
-    <?php foreach ($errors as $error): ?>
-        <div class="flash flash-error"><?php echo e($error); ?></div>
-    <?php endforeach; ?>
-
-    <div class="form-card" style="margin-bottom:14px">
-        <div class="inline-form" style="justify-content:space-between">
-            <h2 style="margin:0">Sportler</h2>
-            <button type="button" class="btn" onclick="appOpenDialog('manual-athlete-dialog')" <?php echo $manualGroups === [] ? 'disabled' : ''; ?>>
-                Sportler manuell aufnehmen
-            </button>
-        </div>
-        <?php if ($manualGroups === []): ?>
-            <p class="muted" style="margin-top:8px">Keine verfügbare Gruppe. Bitte zuerst Gruppe anlegen.</p>
-        <?php endif; ?>
-    </div>
-    <?php render_manual_athlete_dialog($manualGroups, $manualErrors, $manualDuplicate, $manualDialogOpen); ?>
-
-    <div class="form-card">
-        <h2>Neue Gruppe anlegen</h2>
-        <form method="post">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="action" value="create_group">
-            <div class="two-col">
-                <div>
-                    <label for="name">Gruppenname *</label>
-                    <input id="name" name="name" value="<?php echo e((string) ($_POST['name'] ?? '')); ?>" required>
-                </div>
-                <div>
-                    <label for="description">Beschreibung</label>
-                    <input id="description" name="description" value="<?php echo e((string) ($_POST['description'] ?? '')); ?>">
-                </div>
-                <div>
-                    <label for="whatsapp_join_url">WhatsApp-Beitritts-Link</label>
-                    <input
-                        id="whatsapp_join_url"
-                        name="whatsapp_join_url"
-                        type="url"
-                        placeholder="https://chat.whatsapp.com/..."
-                        value="<?php echo e((string) ($_POST['whatsapp_join_url'] ?? '')); ?>"
-                    >
-                </div>
-            </div>
-            <button type="submit">Gruppe anlegen</button>
-        </form>
-    </div>
-
-    <div class="grid" style="margin-top:14px">
-        <?php foreach ($groups as $group): ?>
-            <article class="card">
-                <h3><?php echo e((string) $group['name']); ?></h3>
-                <p class="muted"><?php echo e((string) ($group['description'] ?? '')); ?></p>
-                <?php if ((string) ($group['whatsapp_join_url'] ?? '') !== ''): ?>
-                    <p><a href="<?php echo e((string) $group['whatsapp_join_url']); ?>" target="_blank" rel="noopener">WhatsApp-Beitritts-Link öffnen</a></p>
-                <?php endif; ?>
-                <p>Aktive Sportler: <?php echo e((string) $group['active_athletes']); ?></p>
-                <p>Übungsleiter: <?php echo e((string) $group['coach_count']); ?> | Assistenten: <?php echo e((string) $group['assistant_count']); ?></p>
-
-                <form method="post">
-                    <?php echo csrf_field(); ?>
-                    <input type="hidden" name="action" value="update_group">
-                    <input type="hidden" name="group_id" value="<?php echo e((string) $group['id']); ?>">
-                    <label>Name</label>
-                    <input name="name" value="<?php echo e((string) $group['name']); ?>" required>
-                    <label>Beschreibung</label>
-                    <textarea name="description"><?php echo e((string) ($group['description'] ?? '')); ?></textarea>
-                    <label>WhatsApp-Beitritts-Link</label>
-                    <input
-                        name="whatsapp_join_url"
-                        type="url"
-                        placeholder="https://chat.whatsapp.com/..."
-                        value="<?php echo e((string) ($group['whatsapp_join_url'] ?? '')); ?>"
-                    >
-                    <button type="submit">Gruppendaten speichern</button>
-                </form>
-
-                <?php
-                $groupId = (int) $group['id'];
-                $assignedCoachIds = $coachAssignments[$groupId] ?? [];
-                $assignedAssistantIds = $assistantAssignments[$groupId] ?? [];
-
-                $assignedCoaches = [];
-                foreach ($assignedCoachIds as $coachId) {
-                    if (isset($coachesById[$coachId])) {
-                        $assignedCoaches[] = $coachesById[$coachId];
-                    }
-                }
-
-                $assignedAssistants = [];
-                foreach ($assignedAssistantIds as $assistantId) {
-                    if (isset($assistantsById[$assistantId])) {
-                        $assignedAssistants[] = $assistantsById[$assistantId];
-                    }
-                }
-
-                $availableCoaches = [];
-                foreach ($coaches as $coach) {
-                    if (!in_array((int) $coach['id'], $assignedCoachIds, true)) {
-                        $availableCoaches[] = $coach;
-                    }
-                }
-
-                $availableAssistants = [];
-                foreach ($assistants as $assistant) {
-                    if (!in_array((int) $assistant['id'], $assignedAssistantIds, true)) {
-                        $availableAssistants[] = $assistant;
-                    }
-                }
-
-                $participantsStmt = $pdo->prepare(
-                    'SELECT a.*
-                     FROM athlete_group_memberships m
-                     INNER JOIN athletes a ON a.id = m.athlete_id
-                     WHERE m.group_id = :group_id AND m.left_at IS NULL
-                     ORDER BY a.last_name, a.first_name'
-                );
-                $participantsStmt->execute(['group_id' => $groupId]);
-                $participants = $participantsStmt->fetchAll();
-                ?>
-
-                <div class="assignment-section" style="margin-top:10px">
-                    <div class="inline-form" style="justify-content:space-between">
-                        <strong>Übungsleiter (zugeordnet)</strong>
-                        <button
-                            type="button"
-                            class="btn btn-secondary"
-                            onclick="appOpenDialog('coach-dialog-<?php echo e((string) $groupId); ?>')"
-                            <?php echo $availableCoaches === [] ? 'disabled' : ''; ?>
-                        >+</button>
-                    </div>
-                    <?php if ($assignedCoaches === []): ?>
-                        <p class="muted">Keine Übungsleiter zugeordnet.</p>
-                    <?php else: ?>
-                        <div class="grid" style="grid-template-columns:1fr;gap:8px">
-                            <?php foreach ($assignedCoaches as $coach): ?>
-                                <div class="inline-form" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px">
-                                    <span><?php echo e((string) $coach['last_name'] . ', ' . $coach['first_name']); ?></span>
-                                    <form method="post" class="inline-form" onsubmit="return confirm('Übungsleiter aus Gruppe entfernen?');">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="action" value="remove_coach_assignment">
-                                        <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
-                                        <input type="hidden" name="coach_id" value="<?php echo e((string) $coach['id']); ?>">
-                                        <button type="submit" class="btn-danger">-</button>
-                                    </form>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-
-                <div class="assignment-section" style="margin-top:10px">
-                    <div class="inline-form" style="justify-content:space-between">
-                        <strong>Assistenten (zugeordnet)</strong>
-                        <button
-                            type="button"
-                            class="btn btn-secondary"
-                            onclick="appOpenDialog('assistant-dialog-<?php echo e((string) $groupId); ?>')"
-                            <?php echo $availableAssistants === [] ? 'disabled' : ''; ?>
-                        >+</button>
-                    </div>
-                    <?php if ($assignedAssistants === []): ?>
-                        <p class="muted">Keine Assistenten zugeordnet.</p>
-                    <?php else: ?>
-                        <div class="grid" style="grid-template-columns:1fr;gap:8px">
-                            <?php foreach ($assignedAssistants as $assistant): ?>
-                                <div class="inline-form" style="justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px">
-                                    <span><?php echo e((string) $assistant['last_name'] . ', ' . $assistant['first_name']); ?></span>
-                                    <form method="post" class="inline-form" onsubmit="return confirm('Assistent aus Gruppe entfernen?');">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="action" value="remove_assistant_assignment">
-                                        <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
-                                        <input type="hidden" name="assistant_id" value="<?php echo e((string) $assistant['id']); ?>">
-                                        <button type="submit" class="btn-danger">-</button>
-                                    </form>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-
-                <dialog id="coach-dialog-<?php echo e((string) $groupId); ?>" class="form-card">
-                    <form method="post">
-                        <?php echo csrf_field(); ?>
-                        <input type="hidden" name="action" value="add_coach_assignment">
-                        <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
-                        <h3>Übungsleiter hinzufügen</h3>
-                        <?php if ($availableCoaches === []): ?>
-                            <p class="muted">Alle Übungsleiter sind bereits zugeordnet.</p>
-                        <?php else: ?>
-                            <select name="coach_id" required>
-                                <option value="">Bitte waehlen</option>
-                                <?php foreach ($availableCoaches as $coach): ?>
-                                    <option value="<?php echo e((string) $coach['id']); ?>">
-                                        <?php echo e((string) $coach['last_name'] . ', ' . $coach['first_name']); ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        <?php endif; ?>
-                        <div class="inline-form" style="justify-content:flex-end">
-                            <?php if ($availableCoaches !== []): ?>
-                                <button type="submit">Hinzufuegen</button>
-                            <?php endif; ?>
-                            <button type="button" class="btn-secondary" onclick="appCloseDialog('coach-dialog-<?php echo e((string) $groupId); ?>')">Schließen</button>
-                        </div>
-                    </form>
-                </dialog>
-
-                <dialog id="assistant-dialog-<?php echo e((string) $groupId); ?>" class="form-card">
-                    <form method="post">
-                        <?php echo csrf_field(); ?>
-                        <input type="hidden" name="action" value="add_assistant_assignment">
-                        <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
-                        <h3>Assistent hinzufügen</h3>
-                        <?php if ($availableAssistants === []): ?>
-                            <p class="muted">Alle Assistenten sind bereits zugeordnet.</p>
-                        <?php else: ?>
-                            <select name="assistant_id" required>
-                                <option value="">Bitte waehlen</option>
-                                <?php foreach ($availableAssistants as $assistant): ?>
-                                    <option value="<?php echo e((string) $assistant['id']); ?>">
-                                        <?php echo e((string) $assistant['last_name'] . ', ' . $assistant['first_name']); ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        <?php endif; ?>
-                        <div class="inline-form" style="justify-content:flex-end">
-                            <?php if ($availableAssistants !== []): ?>
-                                <button type="submit">Hinzufuegen</button>
-                            <?php endif; ?>
-                            <button type="button" class="btn-secondary" onclick="appCloseDialog('assistant-dialog-<?php echo e((string) $groupId); ?>')">Schließen</button>
-                        </div>
-                    </form>
-                </dialog>
-
-                <div class="assignment-section" style="margin-top:10px">
-                    <strong>Aktive Sportler</strong>
-                    <?php if ($participants === []): ?>
-                        <p class="muted">Keine aktiven Sportler in dieser Gruppe.</p>
-                    <?php else: ?>
-                        <div class="table-wrap" style="margin-top:8px">
-                            <table>
-                                <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Geburtsdatum</th>
-                                    <th>Mobil</th>
-                                    <th>Aktion</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <?php foreach ($participants as $participant): ?>
-                                    <tr>
-                                        <td><?php echo e((string) $participant['last_name'] . ', ' . $participant['first_name']); ?></td>
-                                        <td><?php echo e((string) $participant['birthdate']); ?></td>
-                                        <td><?php echo e((string) ($participant['mobile'] ?? '')); ?></td>
-                                        <td>
-                                            <button
-                                                type="button"
-                                                class="btn btn-secondary"
-                                                onclick="appOpenDialog('<?php echo e(athlete_edit_dialog_id($groupId, (int) $participant['id'])); ?>')"
-                                            >
-                                                Bearbeiten
-                                            </button>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    <?php endif; ?>
-                </div>
-
-                <?php foreach ($participants as $participant): ?>
-                    <?php render_athlete_edit_dialog($participant, $groupId, $user, $athleteEditErrors, $athleteEditDialogId); ?>
-                <?php endforeach; ?>
-
-                <form method="post" style="margin-top:10px" onsubmit="return confirm('Gruppe wirklich löschen?');">
-                    <?php echo csrf_field(); ?>
-                    <input type="hidden" name="action" value="delete_group">
-                    <input type="hidden" name="group_id" value="<?php echo e((string) $group['id']); ?>">
-                    <button type="submit" class="btn-danger">Gruppe löschen</button>
-                </form>
-            </article>
-        <?php endforeach; ?>
-    </div>
-    <?php if ($athleteEditDialogId !== null): ?>
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                appOpenDialog('<?php echo e($athleteEditDialogId); ?>');
-            });
-        </script>
-    <?php endif; ?>
-    <?php
-    render_footer();
-    return;
 }
 
 $allowedGroupIds = allowed_group_ids_for_user($pdo, $user);
@@ -1601,7 +1234,7 @@ foreach ($groups as $groupItem) {
         <section class="card" style="margin-bottom:14px">
             <div class="inline-form" style="justify-content:space-between">
                 <h3 style="margin:0">Assistenten in dieser Gruppe</h3>
-                <?php if ($user['role'] === 'uebungsleiter'): ?>
+                <?php if ($canManageAssistants): ?>
                     <div class="inline-form">
                         <button type="button" class="btn btn-secondary" onclick="appOpenDialog('<?php echo e($assistantCreateDialogId); ?>')">Neu anlegen</button>
                         <button
@@ -1626,7 +1259,7 @@ foreach ($groups as $groupItem) {
                             <th>Name</th>
                             <th>Geburtsdatum</th>
                             <th>Kontakt</th>
-                            <?php if ($user['role'] === 'uebungsleiter'): ?>
+                            <?php if ($canManageAssistants): ?>
                                 <th>Aktion</th>
                             <?php endif; ?>
                         </tr>
@@ -1637,7 +1270,7 @@ foreach ($groups as $groupItem) {
                                 <td><?php echo e((string) $assistant['last_name'] . ', ' . $assistant['first_name']); ?></td>
                                 <td><?php echo e((string) $assistant['birthdate']); ?></td>
                                 <td><?php echo e((string) ($assistant['mobile'] ?? '')); ?><br><?php echo e((string) ($assistant['email'] ?? '')); ?></td>
-                                <?php if ($user['role'] === 'uebungsleiter'): ?>
+                                <?php if ($canManageAssistants): ?>
                                     <td>
                                         <form method="post" class="inline-form" onsubmit="return confirm('Assistent wirklich aus dieser Gruppe austragen?');">
                                             <?php echo csrf_field(); ?>
@@ -1656,7 +1289,7 @@ foreach ($groups as $groupItem) {
             <?php endif; ?>
         </section>
 
-        <?php if ($user['role'] === 'uebungsleiter'): ?>
+        <?php if ($canManageAssistants): ?>
             <dialog id="<?php echo e($assistantCreateDialogId); ?>" class="form-card" <?php echo $isOpenAssistantCreateDialog ? 'open' : ''; ?>>
                 <h3>Neuen Assistenten anlegen und zuordnen</h3>
                 <?php if ($isOpenAssistantCreateDialog): ?>
@@ -1745,6 +1378,118 @@ foreach ($groups as $groupItem) {
                         <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($assistantAssignDialogId); ?>')">Schließen</button>
                     </div>
                 </form>
+            </dialog>
+        <?php endif; ?>
+
+    <?php
+    $coachAssignDialogId = 'coach-assign-' . $groupId;
+    $assignedCoachesStmt = $pdo->prepare(
+        'SELECT c.id, c.first_name, c.last_name, c.birthdate, c.mobile, c.email
+         FROM group_coaches gc
+         INNER JOIN coaches c ON c.id = gc.coach_id
+         WHERE gc.group_id = :group_id
+         ORDER BY c.last_name, c.first_name'
+    );
+    $assignedCoachesStmt->execute(['group_id' => $groupId]);
+    $assignedCoaches = $assignedCoachesStmt->fetchAll();
+
+    $availableCoaches = [];
+    if ($canManageCoaches) {
+        $availableCoachesStmt = $pdo->prepare(
+            'SELECT c.id, c.first_name, c.last_name
+             FROM coaches c
+             WHERE NOT EXISTS (
+                 SELECT 1
+                 FROM group_coaches gc
+                 WHERE gc.group_id = :group_id AND gc.coach_id = c.id
+             )
+             ORDER BY c.last_name, c.first_name'
+        );
+        $availableCoachesStmt->execute(['group_id' => $groupId]);
+        $availableCoaches = $availableCoachesStmt->fetchAll();
+    }
+    ?>
+
+        <section class="card" style="margin-bottom:14px">
+            <div class="inline-form" style="justify-content:space-between">
+                <h3 style="margin:0">Übungsleiter in dieser Gruppe</h3>
+                <?php if ($canManageCoaches): ?>
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        onclick="appOpenDialog('<?php echo e($coachAssignDialogId); ?>')"
+                        <?php echo $availableCoaches === [] ? 'disabled' : ''; ?>
+                    >
+                        Bestehenden zuordnen
+                    </button>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($assignedCoaches === []): ?>
+                <p class="muted">Keine Übungsleiter zugeordnet.</p>
+            <?php else: ?>
+                <div class="table-wrap" style="margin-top:8px">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Geburtsdatum</th>
+                            <th>Kontakt</th>
+                            <?php if ($canManageCoaches): ?>
+                                <th>Aktion</th>
+                            <?php endif; ?>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($assignedCoaches as $coach): ?>
+                            <tr>
+                                <td><?php echo e((string) $coach['last_name'] . ', ' . $coach['first_name']); ?></td>
+                                <td><?php echo e((string) $coach['birthdate']); ?></td>
+                                <td><?php echo e((string) ($coach['mobile'] ?? '')); ?><br><?php echo e((string) ($coach['email'] ?? '')); ?></td>
+                                <?php if ($canManageCoaches): ?>
+                                    <td>
+                                        <form method="post" class="inline-form" onsubmit="return confirm('Übungsleiter wirklich aus dieser Gruppe austragen?');">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="action" value="remove_coach_from_group">
+                                            <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                                            <input type="hidden" name="coach_id" value="<?php echo e((string) $coach['id']); ?>">
+                                            <button type="submit" class="btn-danger">-</button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <?php if ($canManageCoaches): ?>
+            <dialog id="<?php echo e($coachAssignDialogId); ?>" class="form-card">
+                <h3>Bestehenden Übungsleiter zuordnen</h3>
+                <?php if ($availableCoaches === []): ?>
+                    <p class="muted">Alle Übungsleiter sind bereits zugeordnet.</p>
+                <?php else: ?>
+                    <form method="post">
+                        <?php echo csrf_field(); ?>
+                        <input type="hidden" name="action" value="add_coach_to_group">
+                        <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                        <label for="coach_id_<?php echo e((string) $groupId); ?>">Übungsleiter</label>
+                        <select id="coach_id_<?php echo e((string) $groupId); ?>" name="coach_id" required>
+                            <option value="">Bitte wählen</option>
+                            <?php foreach ($availableCoaches as $availableCoach): ?>
+                                <option value="<?php echo e((string) $availableCoach['id']); ?>">
+                                    <?php echo e((string) $availableCoach['last_name'] . ', ' . $availableCoach['first_name']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="inline-form" style="justify-content:flex-end">
+                            <button type="submit">Zuordnen</button>
+                            <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($coachAssignDialogId); ?>')">Schließen</button>
+                        </div>
+                    </form>
+                <?php endif; ?>
             </dialog>
         <?php endif; ?>
 <?php endforeach; ?>
