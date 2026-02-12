@@ -24,6 +24,8 @@ function navigation_items(?array $user): array
 
     if ($role === 'uebungsleiter') {
         $items[] = ['href' => 'groups-leave.php', 'label' => 'Sportler austragen'];
+        $items[] = ['href' => 'assistants.php', 'label' => 'Assistenten'];
+        $items[] = ['href' => 'reset-passwords.php', 'label' => 'Passwort zuruecksetzen'];
     }
 
     if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {

@@ -4,6 +4,9 @@
         if (!dialog) {
             return;
         }
+        if (dialog.open) {
+            return;
+        }
         if (typeof dialog.showModal === 'function') {
             dialog.showModal();
             return;

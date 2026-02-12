@@ -64,13 +64,20 @@ function birthday_status_for_today(string $birthdate, DateTimeImmutable $today):
     if ($currentYearBirthday > $today) {
         $daysUntil = (int) $today->diff($currentYearBirthday)->days;
         return [
-            'bucket' => 1,
+            'bucket' => 2,
             'days' => $daysUntil,
             'label' => birthday_relative_label($daysUntil, 'in'),
         ];
     }
 
     $daysSince = (int) $currentYearBirthday->diff($today)->days;
+    if ($daysSince === 0) {
+        return [
+            'bucket' => 1,
+            'days' => 0,
+            'label' => 'Heute',
+        ];
+    }
     if ($daysSince <= 14) {
         return [
             'bucket' => 0,
@@ -90,10 +97,27 @@ function birthday_status_for_today(string $birthdate, DateTimeImmutable $today):
 
     $daysUntil = (int) $today->diff($nextYearBirthday)->days;
     return [
-        'bucket' => 1,
+        'bucket' => 2,
         'days' => $daysUntil,
         'label' => birthday_relative_label($daysUntil, 'in'),
     ];
+}
+
+function append_birthday_rows(array &$birthdayRows, array $participants, string $roleLabel, DateTimeImmutable $today): void
+{
+    foreach ($participants as $participant) {
+        $status = birthday_status_for_today((string) $participant['birthdate'], $today);
+        $birthdayRows[] = [
+            'role_label' => $roleLabel,
+            'last_name' => (string) $participant['last_name'],
+            'first_name' => (string) $participant['first_name'],
+            'birthdate' => (string) $participant['birthdate'],
+            'age' => calculate_age((string) $participant['birthdate']),
+            'status_label' => $status['label'],
+            'sort_bucket' => (int) $status['bucket'],
+            'sort_days' => (int) $status['days'],
+        ];
+    }
 }
 
 $user = require_login(['uebungsleiter', 'assistent']);
@@ -117,15 +141,19 @@ $showGroupPicker = count($groups) > 1;
 if (!$showGroupPicker) {
     $selectedGroupId = (int) ($groups[0]['id'] ?? 0);
 } else {
-    $isValidSelection = false;
-    foreach ($groups as $groupItem) {
-        if ((int) $groupItem['id'] === $selectedGroupId) {
-            $isValidSelection = true;
-            break;
-        }
-    }
-    if (!$isValidSelection) {
+    if (!isset($_GET['group_id'])) {
         $selectedGroupId = (int) ($groups[0]['id'] ?? 0);
+    } else {
+        $isValidSelection = $selectedGroupId === 0;
+        foreach ($groups as $groupItem) {
+            if ((int) $groupItem['id'] === $selectedGroupId) {
+                $isValidSelection = true;
+                break;
+            }
+        }
+        if (!$isValidSelection) {
+            $selectedGroupId = (int) ($groups[0]['id'] ?? 0);
+        }
     }
 }
 
@@ -138,29 +166,72 @@ foreach ($groups as $groupItem) {
 }
 
 $birthdayRows = [];
-if ($selectedGroup !== null) {
-    $participantStmt = $pdo->prepare(
-        'SELECT a.id, a.first_name, a.last_name, a.birthdate
-         FROM athlete_group_memberships m
-         INNER JOIN athletes a ON a.id = m.athlete_id
-         WHERE m.group_id = :group_id AND m.left_at IS NULL
-         ORDER BY a.last_name, a.first_name'
-    );
-    $participantStmt->execute(['group_id' => $selectedGroup['id']]);
-    $participants = $participantStmt->fetchAll();
-
+if ($selectedGroup !== null || ($showGroupPicker && $selectedGroupId === 0)) {
     $today = new DateTimeImmutable('today');
-    foreach ($participants as $participant) {
-        $status = birthday_status_for_today((string) $participant['birthdate'], $today);
-        $birthdayRows[] = [
-            'last_name' => (string) $participant['last_name'],
-            'first_name' => (string) $participant['first_name'],
-            'birthdate' => (string) $participant['birthdate'],
-            'age' => calculate_age((string) $participant['birthdate']),
-            'status_label' => $status['label'],
-            'sort_bucket' => (int) $status['bucket'],
-            'sort_days' => (int) $status['days'],
-        ];
+    if ($showGroupPicker && $selectedGroupId === 0) {
+        $allGroupPlaceholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
+        $athleteStmt = $pdo->prepare(
+            "SELECT a.id, a.first_name, a.last_name, a.birthdate
+             FROM athlete_group_memberships m
+             INNER JOIN athletes a ON a.id = m.athlete_id
+             WHERE m.left_at IS NULL AND m.group_id IN ({$allGroupPlaceholders})
+             GROUP BY a.id, a.first_name, a.last_name, a.birthdate
+             ORDER BY a.last_name, a.first_name"
+        );
+        $athleteStmt->execute($allowedGroupIds);
+        append_birthday_rows($birthdayRows, $athleteStmt->fetchAll(), 'Sportler', $today);
+
+        $assistantStmt = $pdo->prepare(
+            "SELECT a.id, a.first_name, a.last_name, a.birthdate
+             FROM group_assistants ga
+             INNER JOIN assistants a ON a.id = ga.assistant_id
+             WHERE ga.group_id IN ({$allGroupPlaceholders})
+             GROUP BY a.id, a.first_name, a.last_name, a.birthdate
+             ORDER BY a.last_name, a.first_name"
+        );
+        $assistantStmt->execute($allowedGroupIds);
+        append_birthday_rows($birthdayRows, $assistantStmt->fetchAll(), 'Assistent', $today);
+
+        $coachStmt = $pdo->prepare(
+            "SELECT c.id, c.first_name, c.last_name, c.birthdate
+             FROM group_coaches gc
+             INNER JOIN coaches c ON c.id = gc.coach_id
+             WHERE gc.group_id IN ({$allGroupPlaceholders})
+             GROUP BY c.id, c.first_name, c.last_name, c.birthdate
+             ORDER BY c.last_name, c.first_name"
+        );
+        $coachStmt->execute($allowedGroupIds);
+        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Uebungsleiter', $today);
+    } else {
+        $athleteStmt = $pdo->prepare(
+            'SELECT a.id, a.first_name, a.last_name, a.birthdate
+             FROM athlete_group_memberships m
+             INNER JOIN athletes a ON a.id = m.athlete_id
+             WHERE m.group_id = :group_id AND m.left_at IS NULL
+             ORDER BY a.last_name, a.first_name'
+        );
+        $athleteStmt->execute(['group_id' => $selectedGroup['id']]);
+        append_birthday_rows($birthdayRows, $athleteStmt->fetchAll(), 'Sportler', $today);
+
+        $assistantStmt = $pdo->prepare(
+            'SELECT a.id, a.first_name, a.last_name, a.birthdate
+             FROM group_assistants ga
+             INNER JOIN assistants a ON a.id = ga.assistant_id
+             WHERE ga.group_id = :group_id
+             ORDER BY a.last_name, a.first_name'
+        );
+        $assistantStmt->execute(['group_id' => $selectedGroup['id']]);
+        append_birthday_rows($birthdayRows, $assistantStmt->fetchAll(), 'Assistent', $today);
+
+        $coachStmt = $pdo->prepare(
+            'SELECT c.id, c.first_name, c.last_name, c.birthdate
+             FROM group_coaches gc
+             INNER JOIN coaches c ON c.id = gc.coach_id
+             WHERE gc.group_id = :group_id
+             ORDER BY c.last_name, c.first_name'
+        );
+        $coachStmt->execute(['group_id' => $selectedGroup['id']]);
+        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Uebungsleiter', $today);
     }
 
     usort($birthdayRows, static function (array $a, array $b): int {
@@ -168,6 +239,9 @@ if ($selectedGroup !== null) {
             return $a['sort_bucket'] <=> $b['sort_bucket'];
         }
         if ($a['sort_days'] !== $b['sort_days']) {
+            if ($a['sort_bucket'] === 0) {
+                return $b['sort_days'] <=> $a['sort_days'];
+            }
             return $a['sort_days'] <=> $b['sort_days'];
         }
         $lastNameCompare = strcmp($a['last_name'], $b['last_name']);
@@ -185,6 +259,7 @@ render_header('Geburtstagskinder', $user);
         <form method="get" class="inline-form">
             <label for="group_id_filter">Gruppe anzeigen</label>
             <select id="group_id_filter" name="group_id">
+                <option value="0" <?php echo $selectedGroupId === 0 ? 'selected' : ''; ?>>Alle meine Gruppen</option>
                 <?php foreach ($groups as $groupOption): ?>
                     <option value="<?php echo e((string) $groupOption['id']); ?>" <?php echo ((int) $groupOption['id'] === $selectedGroupId) ? 'selected' : ''; ?>>
                         <?php echo e((string) $groupOption['name']); ?>
@@ -196,16 +271,21 @@ render_header('Geburtstagskinder', $user);
     </div>
 <?php endif; ?>
 
-<?php if ($selectedGroup !== null): ?>
+<?php if ($selectedGroup !== null || ($showGroupPicker && $selectedGroupId === 0)): ?>
     <section class="card">
-        <h2><?php echo e((string) $selectedGroup['name']); ?></h2>
-        <p class="muted"><?php echo e((string) ($selectedGroup['description'] ?? '')); ?></p>
-        <p class="muted">Sortierung: zuerst letzte 14 Tage, danach naechste Geburtstage.</p>
+        <?php if ($showGroupPicker && $selectedGroupId === 0): ?>
+            <h2>Alle meine Gruppen</h2>
+        <?php else: ?>
+            <h2><?php echo e((string) $selectedGroup['name']); ?></h2>
+            <p class="muted"><?php echo e((string) ($selectedGroup['description'] ?? '')); ?></p>
+        <?php endif; ?>
+        <p class="muted">Sortierung: zuerst letzte 14 Tage, dann heute, danach naechste Geburtstage.</p>
 
         <div class="table-wrap">
             <table>
                 <thead>
                 <tr>
+                    <th>Rolle</th>
                     <th>Name</th>
                     <th>Geburtsdatum</th>
                     <th>Alter</th>
@@ -215,11 +295,12 @@ render_header('Geburtstagskinder', $user);
                 <tbody>
                 <?php if ($birthdayRows === []): ?>
                     <tr>
-                        <td colspan="4">Keine aktiven Sportler in dieser Gruppe.</td>
+                        <td colspan="5">Keine Personen in dieser Gruppe.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($birthdayRows as $row): ?>
                         <tr>
+                            <td><?php echo e($row['role_label']); ?></td>
                             <td><?php echo e($row['last_name'] . ', ' . $row['first_name']); ?></td>
                             <td><?php echo e(format_birthdate_display($row['birthdate'])); ?></td>
                             <td><?php echo e($row['age'] === null ? '-' : (string) $row['age']); ?></td>

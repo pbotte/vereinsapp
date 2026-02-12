@@ -39,6 +39,8 @@ Moderne PHP/MariaDB Web-App fuer Vereins- und Gruppenverwaltung mit getrennten K
 - Geburtstagsliste pro Gruppe (Sportler, Assistenten, Uebungsleiter)
 - Teilnehmer einladen (Link + QR)
 - Sportler manuell aufnehmen
+- Assistenten anlegen und eigenen Gruppen zuordnen
+- Sportler-Passwort auf Standard (Geburtsdatum) zuruecksetzen
 - Eigenes Profil aendern
 
 ### Assistenten
@@ -95,6 +97,7 @@ Moderne PHP/MariaDB Web-App fuer Vereins- und Gruppenverwaltung mit getrennten K
 - `password.php` - Passwortwechsel
 - `groups.php` - Gruppenansichten, Gruppenverwaltung und manuelle Sportleraufnahme
 - `groups-leave.php` - reduzierte Gruppenansicht fuer Uebungsleiter zum Austragen von Sportlern
+- `reset-passwords.php` - Passwort-Reset fuer Sportler in den Gruppen des Uebungsleiters
 - `invitations.php` - Einladungen erzeugen
 - `invitation.php` - Einladungsseite fuer Registrierung/Zuordnung
 - `staff.php` - CRUD fuer Uebungsleiter/Assistenten

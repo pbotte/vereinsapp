@@ -99,7 +99,14 @@ function birthdate_password(string $birthdate): string
 
 function calculate_age(string $birthdate): ?int
 {
-    $date = DateTimeImmutable::createFromFormat('Y-m-d', $birthdate);
+    $normalizedBirthdate = trim($birthdate);
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $normalizedBirthdate);
+    if (!$date) {
+        $fallbackDate = date_create_immutable($normalizedBirthdate);
+        if ($fallbackDate instanceof DateTimeImmutable) {
+            $date = $fallbackDate->setTime(0, 0, 0);
+        }
+    }
     if (!$date) {
         return null;
     }

@@ -14,6 +14,9 @@ $athleteEditErrors = [];
 $athleteEditDialogId = null;
 $groupEditErrors = [];
 $groupEditDialogId = null;
+$assistantManageErrors = [];
+$assistantDialogToOpen = null;
+$assistantDuplicate = null;
 $manualAllowedGroupIds = allowed_group_ids_for_user($pdo, $user);
 $manualGroups = [];
 
@@ -279,6 +282,205 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'update_selected_
         redirect('groups.php?group_id=' . $redirectGroupId);
     } catch (Throwable $e) {
         $groupEditErrors[] = $e->getMessage();
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'create_assistant_and_assign') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+    $assistantDialogToOpen = 'assistant-create-' . $groupId;
+
+    try {
+        if ($user['role'] !== 'uebungsleiter') {
+            throw new RuntimeException('Keine Berechtigung zum Anlegen von Assistenten.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung fuer diese Gruppe.');
+        }
+
+        $firstName = trim((string) ($_POST['first_name'] ?? ''));
+        $lastName = trim((string) ($_POST['last_name'] ?? ''));
+        $birthdate = trim((string) ($_POST['birthdate'] ?? ''));
+        if ($firstName === '' || $lastName === '' || $birthdate === '') {
+            throw new RuntimeException('Vorname, Nachname und Geburtsdatum sind Pflicht.');
+        }
+
+        $existingStmt = $pdo->prepare(
+            'SELECT id, first_name, last_name, birthdate, mobile, email FROM assistants
+             WHERE LOWER(first_name) = :first_name
+               AND LOWER(last_name) = :last_name
+               AND birthdate = :birthdate
+             LIMIT 1'
+        );
+        $existingStmt->execute([
+            'first_name' => normalize_name($firstName),
+            'last_name' => normalize_name($lastName),
+            'birthdate' => $birthdate,
+        ]);
+        $existingAssistant = $existingStmt->fetch();
+        if ($existingAssistant) {
+            $assistantDuplicate = [
+                'group_id' => $groupId,
+                'id' => (int) $existingAssistant['id'],
+                'first_name' => (string) $existingAssistant['first_name'],
+                'last_name' => (string) $existingAssistant['last_name'],
+                'birthdate' => (string) $existingAssistant['birthdate'],
+                'mobile' => (string) ($existingAssistant['mobile'] ?? ''),
+                'email' => (string) ($existingAssistant['email'] ?? ''),
+            ];
+            $assistantManageErrors[] = 'Duplikat erkannt: Assistent bereits angelegt. Bestehenden Eintrag verwenden?';
+        } else {
+            $initialPassword = birthdate_password($birthdate);
+            $insertAssistantStmt = $pdo->prepare(
+                'INSERT INTO assistants (
+                    club_member_id, password_hash, must_change_password, first_name, last_name, birthdate,
+                    mobile, email, notes
+                ) VALUES (
+                    NULL, :password_hash, 1, :first_name, :last_name, :birthdate,
+                    :mobile, :email, :notes
+                )'
+            );
+            $insertAssistantStmt->execute([
+                'password_hash' => password_hash($initialPassword, PASSWORD_DEFAULT),
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'birthdate' => $birthdate,
+                'mobile' => trim((string) ($_POST['mobile'] ?? '')) ?: null,
+                'email' => trim((string) ($_POST['email'] ?? '')) ?: null,
+                'notes' => trim((string) ($_POST['notes'] ?? '')) ?: null,
+            ]);
+            $assistantId = (int) $pdo->lastInsertId();
+            audit_log('create', 'assistant', $assistantId, ['source' => 'groups_uebungsleiter']);
+            $assignStmt = $pdo->prepare('INSERT IGNORE INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
+            $assignStmt->execute([
+                'group_id' => $groupId,
+                'assistant_id' => $assistantId,
+            ]);
+            audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+            set_flash('success', 'Assistent wurde angelegt und zugeordnet. Initialpasswort: ' . $initialPassword);
+            redirect('groups.php?group_id=' . $groupId);
+        }
+    } catch (Throwable $e) {
+        $assistantManageErrors[] = $e->getMessage();
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_detected_assistant_to_group') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+    $assistantDialogToOpen = 'assistant-create-' . $groupId;
+
+    try {
+        if ($user['role'] !== 'uebungsleiter') {
+            throw new RuntimeException('Keine Berechtigung zur Assistenten-Zuordnung.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung fuer diese Gruppe.');
+        }
+
+        $assistantId = (int) ($_POST['assistant_id'] ?? 0);
+        if ($assistantId < 1) {
+            throw new RuntimeException('Ungueltiger Assistent.');
+        }
+
+        $assistantExistsStmt = $pdo->prepare('SELECT id FROM assistants WHERE id = :id LIMIT 1');
+        $assistantExistsStmt->execute(['id' => $assistantId]);
+        if (!$assistantExistsStmt->fetchColumn()) {
+            throw new RuntimeException('Assistent wurde nicht gefunden.');
+        }
+
+        $assignStmt = $pdo->prepare('INSERT IGNORE INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
+        $assignStmt->execute([
+            'group_id' => $groupId,
+            'assistant_id' => $assistantId,
+        ]);
+
+        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        if ($assignStmt->rowCount() > 0) {
+            set_flash('success', 'Bestehender Assistent wurde der Gruppe zugeordnet.');
+        } else {
+            set_flash('success', 'Assistent ist dieser Gruppe bereits zugeordnet.');
+        }
+        redirect('groups.php?group_id=' . $groupId);
+    } catch (Throwable $e) {
+        $assistantManageErrors[] = $e->getMessage();
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'assign_existing_assistant_to_group') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+    $assistantDialogToOpen = 'assistant-assign-' . $groupId;
+
+    try {
+        if ($user['role'] !== 'uebungsleiter') {
+            throw new RuntimeException('Keine Berechtigung zur Assistenten-Zuordnung.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung fuer diese Gruppe.');
+        }
+
+        $assistantId = (int) ($_POST['assistant_id'] ?? 0);
+        if ($assistantId < 1) {
+            throw new RuntimeException('Bitte einen Assistenten auswaehlen.');
+        }
+
+        $assistantExistsStmt = $pdo->prepare('SELECT id FROM assistants WHERE id = :id LIMIT 1');
+        $assistantExistsStmt->execute(['id' => $assistantId]);
+        if (!$assistantExistsStmt->fetchColumn()) {
+            throw new RuntimeException('Assistent wurde nicht gefunden.');
+        }
+
+        $assignStmt = $pdo->prepare('INSERT IGNORE INTO group_assistants (group_id, assistant_id) VALUES (:group_id, :assistant_id)');
+        $assignStmt->execute([
+            'group_id' => $groupId,
+            'assistant_id' => $assistantId,
+        ]);
+
+        audit_log('update', 'group_assistant_assignment_add', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        set_flash('success', 'Assistent wurde der Gruppe zugeordnet.');
+        redirect('groups.php?group_id=' . $groupId);
+    } catch (Throwable $e) {
+        $assistantManageErrors[] = $e->getMessage();
+    }
+}
+
+if (request_is_post() && (string) ($_POST['action'] ?? '') === 'remove_assistant_from_group') {
+    verify_csrf_or_fail();
+
+    $groupId = (int) ($_POST['group_id'] ?? 0);
+
+    try {
+        if ($user['role'] !== 'uebungsleiter') {
+            throw new RuntimeException('Keine Berechtigung zum Entfernen von Assistenten.');
+        }
+        if (!in_array($groupId, $manualAllowedGroupIds, true)) {
+            throw new RuntimeException('Keine Berechtigung fuer diese Gruppe.');
+        }
+
+        $assistantId = (int) ($_POST['assistant_id'] ?? 0);
+        if ($assistantId < 1) {
+            throw new RuntimeException('Ungueltiger Assistent.');
+        }
+
+        $deleteStmt = $pdo->prepare('DELETE FROM group_assistants WHERE group_id = :group_id AND assistant_id = :assistant_id');
+        $deleteStmt->execute([
+            'group_id' => $groupId,
+            'assistant_id' => $assistantId,
+        ]);
+
+        audit_log('update', 'group_assistant_assignment_remove', $groupId, ['assistant_id' => $assistantId, 'source' => 'groups_uebungsleiter']);
+        set_flash('success', 'Assistent wurde aus der Gruppe entfernt.');
+        redirect('groups.php?group_id=' . $groupId);
+    } catch (Throwable $e) {
+        set_flash('error', $e->getMessage());
+        if ($groupId > 0 && in_array($groupId, $manualAllowedGroupIds, true)) {
+            redirect('groups.php?group_id=' . $groupId);
+        }
+        redirect('groups.php');
     }
 }
 
@@ -1018,6 +1220,9 @@ $groups = $stmt->fetchAll();
 render_header('Meine Gruppen', $user);
 
 $selectedGroupId = (int) ($_GET['group_id'] ?? 0);
+if ($selectedGroupId < 1 && request_is_post()) {
+    $selectedGroupId = (int) ($_POST['group_id'] ?? 0);
+}
 $showGroupPicker = count($groups) > 1;
 if (!$showGroupPicker) {
     $selectedGroupId = (int) ($groups[0]['id'] ?? 0);
@@ -1177,50 +1382,188 @@ foreach ($groups as $groupItem) {
             <?php endforeach; ?>
         <?php endif; ?>
 
-        <?php
-        $birthdayStmt = $pdo->prepare(
-            'SELECT "Sportler" AS role_name, a.first_name, a.last_name, a.birthdate
-             FROM athlete_group_memberships m
-             INNER JOIN athletes a ON a.id = m.athlete_id
-             WHERE m.group_id = :group_id AND m.left_at IS NULL
-             UNION ALL
-             SELECT "Assistent" AS role_name, a.first_name, a.last_name, a.birthdate
-             FROM group_assistants ga
-             INNER JOIN assistants a ON a.id = ga.assistant_id
-             WHERE ga.group_id = :group_id
-             UNION ALL
-             SELECT "Uebungsleiter" AS role_name, c.first_name, c.last_name, c.birthdate
-             FROM group_coaches gc
-             INNER JOIN coaches c ON c.id = gc.coach_id
-             WHERE gc.group_id = :group_id
-             ORDER BY DATE_FORMAT(birthdate, "%m-%d"), last_name, first_name'
-        );
-        $birthdayStmt->execute(['group_id' => $group['id']]);
-        $birthdays = $birthdayStmt->fetchAll();
-        ?>
-
-        <h3>Geburtstagsliste</h3>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>Rolle</th>
-                    <th>Name</th>
-                    <th>Geburtsdatum</th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($birthdays as $b): ?>
-                    <tr>
-                        <td><?php echo e((string) $b['role_name']); ?></td>
-                        <td><?php echo e((string) $b['last_name'] . ', ' . $b['first_name']); ?></td>
-                        <td><?php echo e((string) $b['birthdate']); ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
     </section>
+
+    <?php
+    $groupId = (int) $group['id'];
+    $assistantCreateDialogId = 'assistant-create-' . $groupId;
+    $assistantAssignDialogId = 'assistant-assign-' . $groupId;
+    $isOpenAssistantCreateDialog = $assistantDialogToOpen === $assistantCreateDialogId;
+    $isOpenAssistantAssignDialog = $assistantDialogToOpen === $assistantAssignDialogId;
+
+    $assignedAssistantsStmt = $pdo->prepare(
+        'SELECT a.id, a.first_name, a.last_name, a.birthdate, a.mobile, a.email
+         FROM group_assistants ga
+         INNER JOIN assistants a ON a.id = ga.assistant_id
+         WHERE ga.group_id = :group_id
+         ORDER BY a.last_name, a.first_name'
+    );
+    $assignedAssistantsStmt->execute(['group_id' => $groupId]);
+    $assignedAssistants = $assignedAssistantsStmt->fetchAll();
+
+    $availableAssistantsStmt = $pdo->prepare(
+        'SELECT a.id, a.first_name, a.last_name
+         FROM assistants a
+         WHERE NOT EXISTS (
+             SELECT 1
+             FROM group_assistants ga
+             WHERE ga.group_id = :group_id AND ga.assistant_id = a.id
+         )
+         ORDER BY a.last_name, a.first_name'
+    );
+    $availableAssistantsStmt->execute(['group_id' => $groupId]);
+    $availableAssistants = $availableAssistantsStmt->fetchAll();
+    ?>
+
+        <section class="card" style="margin-bottom:14px">
+            <div class="inline-form" style="justify-content:space-between">
+                <h3 style="margin:0">Assistenten in dieser Gruppe</h3>
+                <?php if ($user['role'] === 'uebungsleiter'): ?>
+                    <div class="inline-form">
+                        <button type="button" class="btn btn-secondary" onclick="appOpenDialog('<?php echo e($assistantCreateDialogId); ?>')">Neu anlegen</button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="appOpenDialog('<?php echo e($assistantAssignDialogId); ?>')"
+                            <?php echo $availableAssistants === [] ? 'disabled' : ''; ?>
+                        >
+                            Bestehenden zuordnen
+                        </button>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($assignedAssistants === []): ?>
+                <p class="muted">Keine Assistenten zugeordnet.</p>
+            <?php else: ?>
+                <div class="table-wrap" style="margin-top:8px">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Geburtsdatum</th>
+                            <th>Kontakt</th>
+                            <?php if ($user['role'] === 'uebungsleiter'): ?>
+                                <th>Aktion</th>
+                            <?php endif; ?>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($assignedAssistants as $assistant): ?>
+                            <tr>
+                                <td><?php echo e((string) $assistant['last_name'] . ', ' . $assistant['first_name']); ?></td>
+                                <td><?php echo e((string) $assistant['birthdate']); ?></td>
+                                <td><?php echo e((string) ($assistant['mobile'] ?? '')); ?><br><?php echo e((string) ($assistant['email'] ?? '')); ?></td>
+                                <?php if ($user['role'] === 'uebungsleiter'): ?>
+                                    <td>
+                                        <form method="post" class="inline-form" onsubmit="return confirm('Assistent wirklich aus dieser Gruppe austragen?');">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="action" value="remove_assistant_from_group">
+                                            <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                                            <input type="hidden" name="assistant_id" value="<?php echo e((string) $assistant['id']); ?>">
+                                            <button type="submit" class="btn-danger">-</button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <?php if ($user['role'] === 'uebungsleiter'): ?>
+            <dialog id="<?php echo e($assistantCreateDialogId); ?>" class="form-card" <?php echo $isOpenAssistantCreateDialog ? 'open' : ''; ?>>
+                <h3>Neuen Assistenten anlegen und zuordnen</h3>
+                <?php if ($isOpenAssistantCreateDialog): ?>
+                    <?php foreach ($assistantManageErrors as $assistantManageError): ?>
+                        <div class="flash flash-error"><?php echo e($assistantManageError); ?></div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+
+                <?php if ($isOpenAssistantCreateDialog && is_array($assistantDuplicate) && (int) $assistantDuplicate['group_id'] === $groupId): ?>
+                    <div class="card" style="margin-bottom:10px">
+                        <p style="margin:0 0 8px"><strong>Gefundener Assistent</strong></p>
+                        <p style="margin:0 0 10px">
+                            <?php echo e((string) $assistantDuplicate['last_name'] . ', ' . $assistantDuplicate['first_name']); ?>
+                            (<?php echo e((string) $assistantDuplicate['birthdate']); ?>)
+                        </p>
+                        <form method="post" class="inline-form" style="justify-content:flex-end">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="action" value="assign_detected_assistant_to_group">
+                            <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                            <input type="hidden" name="assistant_id" value="<?php echo e((string) $assistantDuplicate['id']); ?>">
+                            <button type="submit">Bestehenden Eintrag verwenden</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
+                <form method="post">
+                    <?php echo csrf_field(); ?>
+                    <input type="hidden" name="action" value="create_assistant_and_assign">
+                    <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                    <div class="two-col">
+                        <div>
+                            <label for="assistant_first_name_<?php echo e((string) $groupId); ?>">Vorname *</label>
+                            <input id="assistant_first_name_<?php echo e((string) $groupId); ?>" name="first_name" value="<?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['first_name'] ?? '')) : ''); ?>" required>
+                        </div>
+                        <div>
+                            <label for="assistant_last_name_<?php echo e((string) $groupId); ?>">Nachname *</label>
+                            <input id="assistant_last_name_<?php echo e((string) $groupId); ?>" name="last_name" value="<?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['last_name'] ?? '')) : ''); ?>" required>
+                        </div>
+                        <div>
+                            <label for="assistant_birthdate_<?php echo e((string) $groupId); ?>">Geburtsdatum *</label>
+                            <input id="assistant_birthdate_<?php echo e((string) $groupId); ?>" name="birthdate" type="date" value="<?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['birthdate'] ?? '')) : ''); ?>" required>
+                        </div>
+                        <div>
+                            <label for="assistant_mobile_<?php echo e((string) $groupId); ?>">Mobilnummer</label>
+                            <input id="assistant_mobile_<?php echo e((string) $groupId); ?>" name="mobile" value="<?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['mobile'] ?? '')) : ''); ?>">
+                        </div>
+                        <div>
+                            <label for="assistant_email_<?php echo e((string) $groupId); ?>">E-Mail</label>
+                            <input id="assistant_email_<?php echo e((string) $groupId); ?>" name="email" type="email" value="<?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['email'] ?? '')) : ''); ?>">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="assistant_notes_<?php echo e((string) $groupId); ?>">Bemerkungen</label>
+                        <textarea id="assistant_notes_<?php echo e((string) $groupId); ?>" name="notes"><?php echo e($isOpenAssistantCreateDialog ? trim((string) ($_POST['notes'] ?? '')) : ''); ?></textarea>
+                    </div>
+                    <div class="inline-form" style="justify-content:flex-end">
+                        <button type="submit">Anlegen und zuordnen</button>
+                        <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($assistantCreateDialogId); ?>')">Schliessen</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="<?php echo e($assistantAssignDialogId); ?>" class="form-card" <?php echo $isOpenAssistantAssignDialog ? 'open' : ''; ?>>
+                <h3>Bestehenden Assistenten zuordnen</h3>
+                <?php if ($isOpenAssistantAssignDialog): ?>
+                    <?php foreach ($assistantManageErrors as $assistantManageError): ?>
+                        <div class="flash flash-error"><?php echo e($assistantManageError); ?></div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+                <form method="post">
+                    <?php echo csrf_field(); ?>
+                    <input type="hidden" name="action" value="assign_existing_assistant_to_group">
+                    <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
+                    <label for="assistant_id_<?php echo e((string) $groupId); ?>">Assistent</label>
+                    <select id="assistant_id_<?php echo e((string) $groupId); ?>" name="assistant_id" required>
+                        <option value="">Bitte waehlen</option>
+                        <?php foreach ($availableAssistants as $availableAssistant): ?>
+                            <?php $selectedAssistant = $isOpenAssistantAssignDialog && (int) ($_POST['assistant_id'] ?? 0) === (int) $availableAssistant['id'] ? 'selected' : ''; ?>
+                            <option value="<?php echo e((string) $availableAssistant['id']); ?>" <?php echo $selectedAssistant; ?>>
+                                <?php echo e((string) $availableAssistant['last_name'] . ', ' . $availableAssistant['first_name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="inline-form" style="justify-content:flex-end">
+                        <button type="submit" <?php echo $availableAssistants === [] ? 'disabled' : ''; ?>>Zuordnen</button>
+                        <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($assistantAssignDialogId); ?>')">Schliessen</button>
+                    </div>
+                </form>
+            </dialog>
+        <?php endif; ?>
 <?php endforeach; ?>
 <?php if ($athleteEditDialogId !== null): ?>
     <script>
@@ -1233,6 +1576,13 @@ foreach ($groups as $groupItem) {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             appOpenDialog('<?php echo e($groupEditDialogId); ?>');
+        });
+    </script>
+<?php endif; ?>
+<?php if ($assistantDialogToOpen !== null): ?>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            appOpenDialog('<?php echo e($assistantDialogToOpen); ?>');
         });
     </script>
 <?php endif; ?>
