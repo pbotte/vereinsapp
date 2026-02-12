@@ -9,7 +9,7 @@ $pdo = db();
 $allowedGroupIds = allowed_group_ids_for_user($pdo, $user);
 
 if ($allowedGroupIds === []) {
-    render_header('Passwort zuruecksetzen', $user);
+    render_header('Passwort zurücksetzen', $user);
     echo '<div class="flash flash-error">Es sind aktuell keine Gruppen zugeordnet.</div>';
     render_footer();
     return;
@@ -23,7 +23,7 @@ if (request_is_post()) {
         if ($action === 'reset_athlete_password') {
             $athleteId = (int) ($_POST['athlete_id'] ?? 0);
             if ($athleteId < 1) {
-                throw new RuntimeException('Ungueltiger Sportler.');
+                throw new RuntimeException('Ungültiger Sportler.');
             }
 
             $placeholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
@@ -38,7 +38,7 @@ if (request_is_post()) {
             $findStmt->execute($findParams);
             $athlete = $findStmt->fetch();
             if (!$athlete) {
-                throw new RuntimeException('Sportler wurde nicht gefunden oder gehoert nicht zu deinen Gruppen.');
+                throw new RuntimeException('Sportler wurde nicht gefunden oder gehört nicht zu deinen Gruppen.');
             }
 
             $newPassword = birthdate_password((string) $athlete['birthdate']);
@@ -51,12 +51,12 @@ if (request_is_post()) {
             audit_log('update', 'athlete_password_reset', $athleteId, ['source' => 'uebungsleiter']);
             set_flash(
                 'success',
-                'Passwort fuer ' . (string) $athlete['first_name'] . ' ' . (string) $athlete['last_name'] . ' wurde zurueckgesetzt. Standard: ' . $newPassword
+                'Passwort für ' . (string) $athlete['first_name'] . ' ' . (string) $athlete['last_name'] . ' wurde zurückgesetzt. Standard: ' . $newPassword
             );
         } elseif ($action === 'reset_assistant_password') {
             $assistantId = (int) ($_POST['assistant_id'] ?? 0);
             if ($assistantId < 1) {
-                throw new RuntimeException('Ungueltiger Assistent.');
+                throw new RuntimeException('Ungültiger Assistent.');
             }
 
             $placeholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
@@ -71,7 +71,7 @@ if (request_is_post()) {
             $findStmt->execute($findParams);
             $assistant = $findStmt->fetch();
             if (!$assistant) {
-                throw new RuntimeException('Assistent wurde nicht gefunden oder gehoert nicht zu deinen Gruppen.');
+                throw new RuntimeException('Assistent wurde nicht gefunden oder gehört nicht zu deinen Gruppen.');
             }
 
             $newPassword = birthdate_password((string) $assistant['birthdate']);
@@ -84,10 +84,10 @@ if (request_is_post()) {
             audit_log('update', 'assistant_password_reset', $assistantId, ['source' => 'uebungsleiter']);
             set_flash(
                 'success',
-                'Passwort fuer ' . (string) $assistant['first_name'] . ' ' . (string) $assistant['last_name'] . ' wurde zurueckgesetzt. Standard: ' . $newPassword
+                'Passwort für ' . (string) $assistant['first_name'] . ' ' . (string) $assistant['last_name'] . ' wurde zurückgesetzt. Standard: ' . $newPassword
             );
         } else {
-            throw new RuntimeException('Ungueltige Aktion.');
+            throw new RuntimeException('Ungültige Aktion.');
         }
 
         $selectedGroupId = (int) ($_POST['selected_group_id'] ?? 0);
@@ -175,7 +175,7 @@ $assistantStmt = $pdo->prepare($assistantSql);
 $assistantStmt->execute($assistantParams);
 $assistants = $assistantStmt->fetchAll();
 
-render_header('Passwort zuruecksetzen', $user);
+render_header('Passwort zurücksetzen', $user);
 ?>
 <?php if ($showGroupPicker): ?>
     <div class="form-card" style="margin-bottom:14px">
@@ -196,7 +196,7 @@ render_header('Passwort zuruecksetzen', $user);
 
 <section class="card">
     <h2>Sportler in deinen Gruppen</h2>
-    <p class="muted">Der Reset setzt das Passwort auf Geburtsdatum (TTMMJJJJ) und erzwingt den Passwortwechsel beim naechsten Login.</p>
+    <p class="muted">Der Reset setzt das Passwort auf Geburtsdatum (TTMMJJJJ) und erzwingt den Passwortwechsel beim nächsten Login.</p>
 
     <div class="table-wrap">
         <table>
@@ -223,12 +223,12 @@ render_header('Passwort zuruecksetzen', $user);
                         <td><?php echo e((string) (calculate_age((string) $athlete['birthdate']) ?? '-')); ?></td>
                         <td><?php echo e((string) ($athlete['group_names'] ?? '')); ?></td>
                         <td>
-                            <form method="post" class="inline-form" onsubmit="return confirm('Passwort fuer <?php echo e($fullName); ?> wirklich auf Standard zuruecksetzen?');">
+                            <form method="post" class="inline-form" onsubmit="return confirm('Passwort für <?php echo e($fullName); ?> wirklich auf Standard zurücksetzen?');">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="reset_athlete_password">
                                 <input type="hidden" name="athlete_id" value="<?php echo e((string) $athlete['id']); ?>">
                                 <input type="hidden" name="selected_group_id" value="<?php echo e((string) $selectedGroupId); ?>">
-                                <button type="submit" class="btn-danger">Passwort zuruecksetzen</button>
+                                <button type="submit" class="btn-danger">Passwort zurücksetzen</button>
                             </form>
                         </td>
                     </tr>
@@ -241,7 +241,7 @@ render_header('Passwort zuruecksetzen', $user);
 
 <section class="card" style="margin-top:14px">
     <h2>Assistenten in deinen Gruppen</h2>
-    <p class="muted">Der Reset setzt das Passwort auf Geburtsdatum (TTMMJJJJ) und erzwingt den Passwortwechsel beim naechsten Login.</p>
+    <p class="muted">Der Reset setzt das Passwort auf Geburtsdatum (TTMMJJJJ) und erzwingt den Passwortwechsel beim nächsten Login.</p>
 
     <div class="table-wrap">
         <table>
@@ -268,12 +268,12 @@ render_header('Passwort zuruecksetzen', $user);
                         <td><?php echo e((string) (calculate_age((string) $assistant['birthdate']) ?? '-')); ?></td>
                         <td><?php echo e((string) ($assistant['group_names'] ?? '')); ?></td>
                         <td>
-                            <form method="post" class="inline-form" onsubmit="return confirm('Passwort fuer <?php echo e($fullName); ?> wirklich auf Standard zuruecksetzen?');">
+                            <form method="post" class="inline-form" onsubmit="return confirm('Passwort für <?php echo e($fullName); ?> wirklich auf Standard zurücksetzen?');">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="reset_assistant_password">
                                 <input type="hidden" name="assistant_id" value="<?php echo e((string) $assistant['id']); ?>">
                                 <input type="hidden" name="selected_group_id" value="<?php echo e((string) $selectedGroupId); ?>">
-                                <button type="submit" class="btn-danger">Passwort zuruecksetzen</button>
+                                <button type="submit" class="btn-danger">Passwort zurücksetzen</button>
                             </form>
                         </td>
                     </tr>

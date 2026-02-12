@@ -49,7 +49,7 @@ if (request_is_post()) {
 
         if ($action === 'join_logged_in') {
             if (!$user || $user['role'] !== 'sportler') {
-                throw new RuntimeException('Nur angemeldete Sportler koennen direkt beitreten.');
+                throw new RuntimeException('Nur angemeldete Sportler können direkt beitreten.');
             }
 
             $attached = attach_athlete_to_group($pdo, (int) $user['id'], (int) $invitation['group_id']);
@@ -57,7 +57,7 @@ if (request_is_post()) {
             audit_log('create', 'athlete_group_membership', (int) $user['id'], ['group_id' => $invitation['group_id'], 'source' => 'invitation_logged_in']);
 
             $success = $attached
-                ? 'Du wurdest der Gruppe hinzugefuegt.'
+                ? 'Du wurdest der Gruppe hinzugefügt.'
                 : 'Du bist bereits in dieser Gruppe aktiv.';
             $inviteGroupLink = trim((string) ($invitation['group_join_url'] ?? ''));
             if ($inviteGroupLink !== '') {
@@ -147,7 +147,7 @@ if (request_is_post()) {
                 audit_log('create', 'athlete', $athleteId, ['source' => 'invitation']);
                 audit_log('create', 'athlete_group_membership', $athleteId, ['group_id' => $invitation['group_id'], 'source' => 'invitation_new']);
 
-                $success = 'Registrierung erfolgreich. Der Sportler wurde der Gruppe hinzugefuegt.';
+                $success = 'Registrierung erfolgreich. Der Sportler wurde der Gruppe hinzugefügt.';
                 $newCredentials = ['initial_password' => $initialPassword];
                 $inviteGroupLink = trim((string) ($invitation['group_join_url'] ?? ''));
                 if ($inviteGroupLink !== '') {
@@ -177,7 +177,7 @@ if (request_is_post()) {
 
 $pageTitle = 'Einladung';
 if ($invitation) {
-    $pageTitle = 'Einladung fuer ' . $invitation['group_name'];
+    $pageTitle = 'Einladung für ' . $invitation['group_name'];
 }
 render_header($pageTitle, $user);
 ?>
@@ -218,12 +218,12 @@ render_header($pageTitle, $user);
             <p style="margin:0 0 14px"><strong>Adresse:</strong> -</p>
         <?php endif; ?>
 
-        <h3 style="margin:0 0 8px">Login und naechste Schritte</h3>
+        <h3 style="margin:0 0 8px">Login und nächste Schritte</h3>
         <p style="margin:0 0 6px">
             <strong>Initial-Passwort:</strong>
             <code><?php echo e((string) $registrationSummary['initial_password']); ?></code>
         </p>
-        <p style="margin:0 0 6px">Das Passwort kann und sollte nach dem ersten Login geaendert werden.</p>
+        <p style="margin:0 0 6px">Das Passwort kann und sollte nach dem ersten Login geändert werden.</p>
         <p style="margin:0 0 6px">
             <strong>Login-Link:</strong>
             <a href="<?php echo e((string) $registrationSummary['login_url']); ?>" target="_blank" rel="noopener"><?php echo e((string) $registrationSummary['login_url']); ?></a>
@@ -250,20 +250,20 @@ render_header($pageTitle, $user);
 
 <?php if (!$invitation): ?>
     <div class="form-card">
-        <h2>Kein gueltiger Einladungs-Token</h2>
+        <h2>Kein gültiger Einladungs-Token</h2>
         <p>Bitte Link aus QR-Code/Einladung komplett verwenden.</p>
     </div>
 <?php elseif ($isExpired): ?>
     <div class="form-card">
         <h2>Einladung abgelaufen</h2>
-        <p>Diese Einladung ist seit <?php echo e((string) $invitation['expires_at']); ?> nicht mehr gueltig.</p>
+        <p>Diese Einladung ist seit <?php echo e((string) $invitation['expires_at']); ?> nicht mehr gültig.</p>
     </div>
 <?php else: ?>
     <?php if (!$registrationCreated): ?>
         <div class="form-card">
             <h2>Gruppe: <?php echo e((string) $invitation['group_name']); ?></h2>
             <p class="muted"><?php echo e((string) ($invitation['group_description'] ?? '')); ?></p>
-            <p>Gueltig bis: <?php echo e((string) $invitation['expires_at']); ?></p>
+            <p>Gültig bis: <?php echo e((string) $invitation['expires_at']); ?></p>
 
             <?php if ($user && $user['role'] === 'sportler'): ?>
                 <form method="post">
@@ -308,7 +308,7 @@ render_header($pageTitle, $user);
                         <input id="email" name="email" type="email" value="<?php echo e((string) ($_POST['email'] ?? '')); ?>">
                     </div>
                     <div>
-                        <label for="street">Strasse + Hausnummer</label>
+                        <label for="street">Straße + Hausnummer</label>
                         <input id="street" name="street" value="<?php echo e((string) ($_POST['street'] ?? '')); ?>">
                     </div>
                     <div>

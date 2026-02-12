@@ -40,7 +40,7 @@ if (request_is_post()) {
         $errors[] = 'Vorname, Nachname und Geburtsdatum sind Pflicht.';
     }
     if ($user['role'] === 'sportler' && ($data['turn_id'] ?? null) !== null && !is_valid_turn_id((string) $data['turn_id'])) {
-        $errors[] = 'TurnID ist ungueltig. Erlaubt sind 1-16 Zeichen [A-Za-z0-9].';
+        $errors[] = 'TurnID ist ungültig. Erlaubt sind 1-16 Zeichen [A-Za-z0-9].';
     }
     if ($user['role'] === 'sportler' && ($data['turn_id'] ?? null) !== null) {
         $dupStmt = $pdo->prepare(sprintf('SELECT id FROM %s WHERE turn_id = :turn_id AND id <> :id LIMIT 1', $table));
@@ -76,7 +76,7 @@ render_header('Profil', $user);
 <div class="profile-page">
     <div class="form-card profile-main">
         <h2>Eigene Daten</h2>
-        <p class="muted">Hier kannst du deine persoenlichen Daten und Kontaktdaten uebersichtlich pflegen.</p>
+        <p class="muted">Hier kannst du deine persönlichen Daten und Kontaktdaten übersichtlich pflegen.</p>
 
         <?php foreach ($errors as $error): ?>
             <div class="flash flash-error"><?php echo e($error); ?></div>
@@ -122,7 +122,7 @@ render_header('Profil', $user);
                         <div>
                             <label>VereinsMitgliedsID</label>
                             <input value="<?php echo e((string) ($user['club_member_id'] ?? '')); ?>" readonly>
-                            <small>Kann nur durch Geschaeftsstelle gesetzt werden.</small>
+                            <small>Kann nur durch Geschäftsstelle gesetzt werden.</small>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -132,7 +132,7 @@ render_header('Profil', $user);
                 <h3 class="profile-section-title">Kontakt und Adresse</h3>
                 <div class="two-col">
                     <div>
-                        <label for="street">Strasse + Hausnummer</label>
+                        <label for="street">Straße + Hausnummer</label>
                         <input id="street" name="street" value="<?php echo e((string) ($user['street'] ?? '')); ?>">
                     </div>
                     <div>

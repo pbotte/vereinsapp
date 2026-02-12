@@ -80,7 +80,7 @@ render_header('Sportler austragen', $user);
     <section class="card">
         <h2><?php echo e((string) $selectedGroup['name']); ?></h2>
         <p class="muted"><?php echo e((string) ($selectedGroup['description'] ?? '')); ?></p>
-        <p>Hier koennen Sportler aus dieser Gruppe ausgetragen werden.</p>
+        <p>Hier können Sportler aus dieser Gruppe ausgetragen werden.</p>
 
         <div class="table-wrap">
             <table>

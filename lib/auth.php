@@ -17,9 +17,9 @@ function role_label(string $role): string
         case 'assistent':
             return 'Assistent';
         case 'uebungsleiter':
-            return 'Uebungsleiter';
+            return 'Übungsleiter';
         case 'geschaeftsstelle':
-            return 'Geschaeftsstelle';
+            return 'Geschäftsstelle';
         default:
             return $role;
     }

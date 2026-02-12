@@ -48,7 +48,7 @@ function verify_csrf_or_fail(): void
     $token = (string) ($_POST['csrf_token'] ?? '');
     if (!hash_equals(csrf_token(), $token)) {
         http_response_code(400);
-        exit('Ungueltiges CSRF Token.');
+        exit('Ungültiges CSRF Token.');
     }
 }
 

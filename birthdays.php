@@ -201,7 +201,7 @@ if ($selectedGroup !== null || ($showGroupPicker && $selectedGroupId === 0)) {
              ORDER BY c.last_name, c.first_name"
         );
         $coachStmt->execute($allowedGroupIds);
-        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Uebungsleiter', $today);
+        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Übungsleiter', $today);
     } else {
         $athleteStmt = $pdo->prepare(
             'SELECT a.id, a.first_name, a.last_name, a.birthdate
@@ -231,7 +231,7 @@ if ($selectedGroup !== null || ($showGroupPicker && $selectedGroupId === 0)) {
              ORDER BY c.last_name, c.first_name'
         );
         $coachStmt->execute(['group_id' => $selectedGroup['id']]);
-        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Uebungsleiter', $today);
+        append_birthday_rows($birthdayRows, $coachStmt->fetchAll(), 'Übungsleiter', $today);
     }
 
     usort($birthdayRows, static function (array $a, array $b): int {
@@ -279,7 +279,7 @@ render_header('Geburtstagskinder', $user);
             <h2><?php echo e((string) $selectedGroup['name']); ?></h2>
             <p class="muted"><?php echo e((string) ($selectedGroup['description'] ?? '')); ?></p>
         <?php endif; ?>
-        <p class="muted">Sortierung: zuerst letzte 14 Tage, dann heute, danach naechste Geburtstage.</p>
+        <p class="muted">Sortierung: zuerst letzte 14 Tage, dann heute, danach nächste Geburtstage.</p>
 
         <div class="table-wrap">
             <table>

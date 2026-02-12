@@ -12,7 +12,7 @@ $groupId = (int) ($_GET['group_id'] ?? $_POST['group_id'] ?? 0);
 $athleteId = (int) ($_GET['athlete_id'] ?? $_POST['athlete_id'] ?? 0);
 
 if ($groupId < 1 || $athleteId < 1) {
-    set_flash('error', 'Ungueltige Anfrage zum Austragen.');
+    set_flash('error', 'Ungültige Anfrage zum Austragen.');
     redirect('groups-leave.php');
 }
 
@@ -48,7 +48,7 @@ if (request_is_post()) {
 
     $confirmLeave = (string) ($_POST['confirm_leave'] ?? '');
     if ($confirmLeave !== 'ja') {
-        $errors[] = 'Bitte die Austragung bestaetigen.';
+        $errors[] = 'Bitte die Austragung bestätigen.';
     }
 
     if ($errors === []) {
@@ -94,16 +94,16 @@ render_header('Sportler austragen', $user);
         <div class="flash flash-error"><?php echo e($error); ?></div>
     <?php endforeach; ?>
 
-    <form method="post" onsubmit="return confirm('Wirklich jetzt endgueltig aus dieser Gruppe austragen?');">
+    <form method="post" onsubmit="return confirm('Wirklich jetzt endgültig aus dieser Gruppe austragen?');">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="group_id" value="<?php echo e((string) $groupId); ?>">
         <input type="hidden" name="athlete_id" value="<?php echo e((string) $athleteId); ?>">
         <label>
             <input type="checkbox" name="confirm_leave" value="ja">
-            Ich bestaetige, dass der Sportler aus dieser Gruppe ausgetragen werden soll.
+            Ich bestätige, dass der Sportler aus dieser Gruppe ausgetragen werden soll.
         </label>
         <div class="inline-form">
-            <button type="submit" class="btn-danger">Sportler endgueltig austragen</button>
+            <button type="submit" class="btn-danger">Sportler endgültig austragen</button>
             <a class="btn btn-secondary" href="groups-leave.php?group_id=<?php echo e((string) $groupId); ?>">Abbrechen</a>
         </div>
     </form>

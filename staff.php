@@ -12,7 +12,7 @@ $type = (string) ($_GET['type'] ?? 'uebungsleiter');
 $types = [
     'uebungsleiter' => [
         'table' => 'coaches',
-        'label' => 'Uebungsleiter',
+        'label' => 'Übungsleiter',
         'assignment_table' => 'group_coaches',
         'assignment_col' => 'coach_id',
         'has_parents' => false,
@@ -114,7 +114,7 @@ if (request_is_post()) {
 
             if ($action === 'update') {
                 if ($id < 1) {
-                    throw new RuntimeException('Datensatz fehlt fuer Update.');
+                    throw new RuntimeException('Datensatz fehlt für Update.');
                 }
 
                 if ($meta['has_parents']) {
@@ -170,7 +170,7 @@ if (request_is_post()) {
         if ($action === 'delete') {
             $id = (int) ($_POST['id'] ?? 0);
             if ($id < 1) {
-                throw new RuntimeException('Datensatz fehlt fuer Loeschung.');
+                throw new RuntimeException('Datensatz fehlt für Löschung.');
             }
 
             $checkStmt = $pdo->prepare(
@@ -179,13 +179,13 @@ if (request_is_post()) {
             $checkStmt->execute(['id' => $id]);
             $inGroup = (int) $checkStmt->fetchColumn();
             if ($inGroup > 0) {
-                throw new RuntimeException('Loeschen nicht erlaubt: Datensatz ist noch Gruppen zugeordnet.');
+                throw new RuntimeException('Löschen nicht erlaubt: Datensatz ist noch Gruppen zugeordnet.');
             }
 
             $stmt = $pdo->prepare(sprintf('DELETE FROM %s WHERE id = :id', $meta['table']));
             $stmt->execute(['id' => $id]);
             audit_log('delete', $type, $id);
-            set_flash('success', $meta['label'] . ' geloescht.');
+            set_flash('success', $meta['label'] . ' gelöscht.');
             redirect('staff.php?type=' . $type);
         }
     } catch (Throwable $e) {
@@ -217,7 +217,7 @@ render_header($meta['label'] . ' CRUD', $user);
     <div class="flash flash-error"><?php echo e($error); ?></div>
 <?php endforeach; ?>
 <div class="inline-form" style="margin-bottom:14px">
-    <a class="btn <?php echo $type === 'uebungsleiter' ? '' : 'btn-secondary'; ?>" href="staff.php?type=uebungsleiter">Uebungsleiter</a>
+    <a class="btn <?php echo $type === 'uebungsleiter' ? '' : 'btn-secondary'; ?>" href="staff.php?type=uebungsleiter">Übungsleiter</a>
     <a class="btn <?php echo $type === 'assistent' ? '' : 'btn-secondary'; ?>" href="staff.php?type=assistent">Assistenten</a>
 </div>
 
@@ -256,7 +256,7 @@ render_header($meta['label'] . ' CRUD', $user);
                 <input id="email" name="email" type="email" value="<?php echo e((string) ($editRecord['email'] ?? '')); ?>">
             </div>
             <div>
-                <label for="street">Strasse + Hausnummer</label>
+                <label for="street">Straße + Hausnummer</label>
                 <input id="street" name="street" value="<?php echo e((string) ($editRecord['street'] ?? '')); ?>">
             </div>
             <div>
@@ -293,7 +293,7 @@ render_header($meta['label'] . ' CRUD', $user);
             <textarea id="notes" name="notes"><?php echo e((string) ($editRecord['notes'] ?? '')); ?></textarea>
         </div>
 
-        <button type="submit"><?php echo $editRecord ? 'Aenderungen speichern' : 'Anlegen'; ?></button>
+        <button type="submit"><?php echo $editRecord ? 'Änderungen speichern' : 'Anlegen'; ?></button>
         <?php if ($editRecord): ?>
             <a class="btn btn-secondary" href="staff.php?type=<?php echo e($type); ?>">Abbrechen</a>
         <?php endif; ?>
@@ -323,11 +323,11 @@ render_header($meta['label'] . ' CRUD', $user);
                 </td>
                 <td>
                     <a class="btn btn-secondary" href="staff.php?type=<?php echo e($type); ?>&edit=<?php echo e((string) $record['id']); ?>">Bearbeiten</a>
-                    <form method="post" class="inline-form" onsubmit="return confirm('Wirklich loeschen?');">
+                    <form method="post" class="inline-form" onsubmit="return confirm('Wirklich löschen?');">
                         <?php echo csrf_field(); ?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="id" value="<?php echo e((string) $record['id']); ?>">
-                        <button type="submit" class="btn-danger">Loeschen</button>
+                        <button type="submit" class="btn-danger">Löschen</button>
                     </form>
                 </td>
             </tr>

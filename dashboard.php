@@ -11,7 +11,7 @@ $pdo = db();
 $stats = [];
 if ($role === 'geschaeftsstelle') {
     $stats['Sportler'] = (int) $pdo->query('SELECT COUNT(*) FROM athletes')->fetchColumn();
-    $stats['Uebungsleiter'] = (int) $pdo->query('SELECT COUNT(*) FROM coaches')->fetchColumn();
+    $stats['Übungsleiter'] = (int) $pdo->query('SELECT COUNT(*) FROM coaches')->fetchColumn();
     $stats['Assistenten'] = (int) $pdo->query('SELECT COUNT(*) FROM assistants')->fetchColumn();
     $stats['Gruppen'] = (int) $pdo->query('SELECT COUNT(*) FROM training_groups')->fetchColumn();
     $stats['Aktive Mitgliedschaften'] = (int) $pdo->query('SELECT COUNT(*) FROM athlete_group_memberships WHERE left_at IS NULL')->fetchColumn();
@@ -64,14 +64,14 @@ render_header('Dashboard', $user);
     <?php if ($role === 'sportler'): ?>
         <article class="card">
             <h3>Sportler Funktionen</h3>
-            <p>Eigene Daten bearbeiten, Gruppen einsehen, Passwort aendern und Konto loeschen.</p>
+            <p>Eigene Daten bearbeiten, Gruppen einsehen, Passwort ändern und Konto löschen.</p>
             <a class="btn" href="profile.php">Zu meinem Profil</a>
         </article>
     <?php endif; ?>
 
     <?php if ($role === 'uebungsleiter'): ?>
         <article class="card">
-            <h3>Uebungsleiter Funktionen</h3>
+            <h3>Übungsleiter Funktionen</h3>
             <p>Gruppenliste vollstaendig, Geburtstage, Einladungen/QR und manuelle Aufnahmen.</p>
             <a class="btn" href="groups.php">Zu den Gruppen</a>
         </article>
@@ -87,8 +87,8 @@ render_header('Dashboard', $user);
 
     <?php if ($role === 'geschaeftsstelle'): ?>
         <article class="card">
-            <h3>Geschaeftsstelle Funktionen</h3>
-            <p>Gruppen CRUD, Uebungsleiter/Assistenten CRUD, Teilnehmerlisten und Mitgliedsnummernpflege.</p>
+            <h3>Geschäftsstelle Funktionen</h3>
+            <p>Gruppen CRUD, Übungsleiter/Assistenten CRUD, Teilnehmerlisten und Mitgliedsnummernpflege.</p>
             <a class="btn" href="groups.php">Gruppen verwalten</a>
         </article>
     <?php endif; ?>

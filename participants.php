@@ -146,7 +146,7 @@ render_header('Alle Teilnehmerlisten', $user);
 </section>
 
 <section class="form-card" style="margin-top:14px">
-    <h2>Uebungsleiter pro Gruppe</h2>
+    <h2>Übungsleiter pro Gruppe</h2>
     <div class="table-wrap">
         <table>
             <thead>

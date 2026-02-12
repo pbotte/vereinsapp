@@ -14,7 +14,7 @@ if (is_logged_in()) {
 
 $errors = [];
 if (isset($_GET['deleted']) && $_GET['deleted'] === '1') {
-    $errors[] = 'Konto wurde geloescht.';
+    $errors[] = 'Konto wurde gelöscht.';
 }
 
 if (request_is_post()) {
@@ -28,7 +28,7 @@ if (request_is_post()) {
     if ($firstName === '' || $lastName === '' || $password === '') {
         $errors[] = 'Bitte Vorname, Nachname und Passwort eingeben.';
     } elseif (!isset(ROLE_CONFIG[$role])) {
-        $errors[] = 'Ungueltige Rolle.';
+        $errors[] = 'Ungültige Rolle.';
     } else {
         $pdo = db();
         $guard = login_guard_status($pdo, $role, $firstName, $lastName, $ip);
@@ -37,7 +37,7 @@ if (request_is_post()) {
             $until = (string) ($guard['blocked_until'] ?? '');
             $errors[] = $until !== ''
                 ? 'Zu viele fehlgeschlagene Login-Versuche. Bitte erneut ab ' . $until . '.'
-                : 'Zu viele fehlgeschlagene Login-Versuche. Bitte spaeter erneut versuchen.';
+                : 'Zu viele fehlgeschlagene Login-Versuche. Bitte später erneut versuchen.';
         } else {
             if (login_user($role, $firstName, $lastName, $password)) {
                 login_guard_clear_identity($pdo, $role, $firstName, $lastName, $ip);
@@ -48,7 +48,7 @@ if (request_is_post()) {
                 if ($user !== null) {
                     audit_log('login', $user['role'], (int) $user['id']);
                     if (user_must_change_password($user)) {
-                        set_flash('error', 'Bitte zunaechst dein Passwort aendern.');
+                        set_flash('error', 'Bitte zunächst dein Passwort ändern.');
                         redirect('password.php');
                     }
                 }
@@ -61,8 +61,8 @@ if (request_is_post()) {
             if ((bool) $guardAfterFailure['blocked']) {
                 $until = (string) ($guardAfterFailure['blocked_until'] ?? '');
                 $errors[] = $until !== ''
-                    ? 'Login fehlgeschlagen. Konto temporaer gesperrt bis ' . $until . '.'
-                    : 'Login fehlgeschlagen. Konto temporaer gesperrt.';
+                    ? 'Login fehlgeschlagen. Konto temporär gesperrt bis ' . $until . '.'
+                    : 'Login fehlgeschlagen. Konto temporär gesperrt.';
             } else {
                 $errors[] = 'Login fehlgeschlagen.';
             }
@@ -99,8 +99,8 @@ $role = (string) ($_POST['role'] ?? 'sportler');
                 <select id="role" name="role">
                     <option value="sportler" <?php echo $role === 'sportler' ? 'selected' : ''; ?>>Sportler</option>
                     <option value="assistent" <?php echo $role === 'assistent' ? 'selected' : ''; ?>>Assistent</option>
-                    <option value="uebungsleiter" <?php echo $role === 'uebungsleiter' ? 'selected' : ''; ?>>Uebungsleiter</option>
-                    <option value="geschaeftsstelle" <?php echo $role === 'geschaeftsstelle' ? 'selected' : ''; ?>>Geschaeftsstelle</option>
+                    <option value="uebungsleiter" <?php echo $role === 'uebungsleiter' ? 'selected' : ''; ?>>Übungsleiter</option>
+                    <option value="geschaeftsstelle" <?php echo $role === 'geschaeftsstelle' ? 'selected' : ''; ?>>Geschäftsstelle</option>
                 </select>
             </div>
             <div>

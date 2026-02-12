@@ -14,7 +14,7 @@ if (request_is_post()) {
     $password = (string) ($_POST['password'] ?? '');
 
     if ($confirmOne !== 'ja' || $confirmTwo !== 'ja') {
-        $errors[] = 'Bitte beide Bestaetigungen aktivieren.';
+        $errors[] = 'Bitte beide Bestätigungen aktivieren.';
     }
     if (!password_verify($password, (string) $user['password_hash'])) {
         $errors[] = 'Passwort ist falsch.';
@@ -31,11 +31,11 @@ if (request_is_post()) {
     }
 }
 
-render_header('Konto loeschen', $user);
+render_header('Konto löschen', $user);
 ?>
 <div class="form-card">
-    <h2>Eigenes Konto hart loeschen</h2>
-    <p>Die Loeschung entfernt dein Konto und alle direkten Zuordnungen dauerhaft.</p>
+    <h2>Eigenes Konto hart löschen</h2>
+    <p>Die Löschung entfernt dein Konto und alle direkten Zuordnungen dauerhaft.</p>
 
     <?php foreach ($errors as $error): ?>
         <div class="flash flash-error"><?php echo e($error); ?></div>
@@ -43,13 +43,13 @@ render_header('Konto loeschen', $user);
 
     <form method="post">
         <?php echo csrf_field(); ?>
-        <label><input type="checkbox" name="confirm_one" value="ja"> Ich moechte mein Konto wirklich loeschen.</label>
-        <label><input type="checkbox" name="confirm_two" value="ja"> Ich habe verstanden, dass das nicht rueckgaengig ist.</label>
+        <label><input type="checkbox" name="confirm_one" value="ja"> Ich möchte mein Konto wirklich löschen.</label>
+        <label><input type="checkbox" name="confirm_two" value="ja"> Ich habe verstanden, dass das nicht rückgängig ist.</label>
         <div>
-            <label for="password">Passwort zur Bestaetigung</label>
+            <label for="password">Passwort zur Bestätigung</label>
             <input id="password" name="password" type="password" required>
         </div>
-        <button type="submit" class="btn-danger">Konto endgueltig loeschen</button>
+        <button type="submit" class="btn-danger">Konto endgültig löschen</button>
     </form>
 </div>
 <?php render_footer(); ?>

@@ -25,7 +25,7 @@ function navigation_items(?array $user): array
     if ($role === 'uebungsleiter') {
         $items[] = ['href' => 'groups-leave.php', 'label' => 'Sportler austragen'];
         $items[] = ['href' => 'assistants.php', 'label' => 'Assistenten'];
-        $items[] = ['href' => 'reset-passwords.php', 'label' => 'Passwort zuruecksetzen'];
+        $items[] = ['href' => 'reset-passwords.php', 'label' => 'Passwort zurücksetzen'];
     }
 
     if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
@@ -33,7 +33,7 @@ function navigation_items(?array $user): array
     }
 
     if ($role === 'geschaeftsstelle') {
-        $items[] = ['href' => 'staff.php?type=uebungsleiter', 'label' => 'Uebungsleiter CRUD'];
+        $items[] = ['href' => 'staff.php?type=uebungsleiter', 'label' => 'Übungsleiter CRUD'];
         $items[] = ['href' => 'staff.php?type=assistent', 'label' => 'Assistenten CRUD'];
         $items[] = ['href' => 'participants.php', 'label' => 'Teilnehmerlisten'];
         $items[] = ['href' => 'logs.php', 'label' => 'Protokoll'];
@@ -41,12 +41,12 @@ function navigation_items(?array $user): array
 
     if ($role === 'sportler') {
         $items[] = ['href' => 'my-groups.php', 'label' => 'Meine Gruppen'];
-        $items[] = ['href' => 'password.php', 'label' => 'Passwort aendern'];
-        $items[] = ['href' => 'delete-account.php', 'label' => 'Konto loeschen'];
+        $items[] = ['href' => 'password.php', 'label' => 'Passwort ändern'];
+        $items[] = ['href' => 'delete-account.php', 'label' => 'Konto löschen'];
     }
 
     if ($role !== 'sportler') {
-        $items[] = ['href' => 'password.php', 'label' => 'Passwort aendern'];
+        $items[] = ['href' => 'password.php', 'label' => 'Passwort ändern'];
     }
 
     $items[] = ['href' => 'logout.php', 'label' => 'Logout'];
@@ -95,7 +95,7 @@ function render_header(string $title, ?array $user = null): void
 
     echo '<div class="main-area">';
     echo '<header class="topbar">';
-    echo '<button id="menuToggle" class="menu-toggle" type="button" aria-label="Menue einblenden">';
+    echo '<button id="menuToggle" class="menu-toggle" type="button" aria-label="Menü einblenden">';
     echo '<span></span><span></span><span></span>';
     echo '</button>';
     echo '<h1>' . e($title) . '</h1>';

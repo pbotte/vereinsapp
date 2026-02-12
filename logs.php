@@ -14,7 +14,7 @@ if (request_is_post()) {
         $action = (string) ($_POST['action'] ?? '');
         if ($action === 'purge') {
             purge_old_audit_logs();
-            set_flash('success', 'Protokollbereinigung ausgefuehrt.');
+            set_flash('success', 'Protokollbereinigung ausgeführt.');
             redirect('logs.php');
         }
     } catch (Throwable $e) {
@@ -61,7 +61,7 @@ render_header('Protokoll', $user);
 
 <div class="form-card">
     <h2>Audit-Log</h2>
-    <p class="muted">Automatische Bereinigung nach <?php echo e((string) $retention); ?> Tagen. Anzeige ist auf max. 500 Eintraege begrenzt.</p>
+    <p class="muted">Automatische Bereinigung nach <?php echo e((string) $retention); ?> Tagen. Anzeige ist auf max. 500 Einträge begrenzt.</p>
 
     <form method="get" class="inline-form">
         <label for="days">Zeitraum (Tage)</label>

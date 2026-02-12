@@ -19,7 +19,7 @@ if (request_is_post()) {
 
     if ($action === 'keep_current_password') {
         if (!user_must_change_password($user)) {
-            $errors[] = 'Diese Aktion ist aktuell nicht verfuegbar.';
+            $errors[] = 'Diese Aktion ist aktuell nicht verfügbar.';
         } else {
             $stmt = db()->prepare(sprintf('UPDATE %s SET must_change_password = 0 WHERE id = :id', $config['table']));
             $stmt->execute(['id' => $user['id']]);
@@ -40,7 +40,7 @@ if (request_is_post()) {
             $errors[] = 'Neues Passwort muss mindestens 8 Zeichen haben.';
         }
         if ($newPassword !== $newPasswordConfirm) {
-            $errors[] = 'Passwortbestaetigung passt nicht.';
+            $errors[] = 'Passwortbestätigung passt nicht.';
         }
 
         if ($errors === []) {
@@ -53,16 +53,16 @@ if (request_is_post()) {
             ]);
 
             audit_log('update', 'password_' . $user['role'], (int) $user['id']);
-            set_flash('success', 'Passwort wurde geaendert.');
+            set_flash('success', 'Passwort wurde geändert.');
             redirect('dashboard.php');
         }
     }
 }
 
-render_header('Passwort aendern', $user);
+render_header('Passwort ändern', $user);
 ?>
 <div class="form-card">
-    <h2>Passwort aendern</h2>
+    <h2>Passwort ändern</h2>
     <?php if (user_must_change_password($user)): ?>
         <div class="flash flash-error">Initialpasswort aktiv. Bitte jetzt neues Passwort setzen.</div>
     <?php endif; ?>

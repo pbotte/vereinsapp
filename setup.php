@@ -36,16 +36,16 @@ if (request_is_post()) {
         $errors[] = 'DB Name darf nur Buchstaben, Zahlen und _ enthalten.';
     }
     if ($dbPort < 1 || $dbPort > 65535) {
-        $errors[] = 'DB Port ist ungueltig.';
+        $errors[] = 'DB Port ist ungültig.';
     }
     if ($officeUser === '' || strlen($officeUser) > 64) {
-        $errors[] = 'Benutzername fuer Geschaeftsstelle fehlt oder ist zu lang.';
+        $errors[] = 'Benutzername für Geschäftsstelle fehlt oder ist zu lang.';
     }
     if ($officePassword === '' || strlen($officePassword) < 8) {
-        $errors[] = 'Passwort fuer Geschaeftsstelle muss mindestens 8 Zeichen haben.';
+        $errors[] = 'Passwort für Geschäftsstelle muss mindestens 8 Zeichen haben.';
     }
     if ($officeFirst === '' || $officeLast === '' || $officeBirthdate === '') {
-        $errors[] = 'Vorname, Nachname und Geburtsdatum der Geschaeftsstelle sind Pflicht.';
+        $errors[] = 'Vorname, Nachname und Geburtsdatum der Geschäftsstelle sind Pflicht.';
     }
 
     if ($errors === []) {
@@ -296,7 +296,7 @@ if (request_is_post()) {
 <div class="auth-wrap">
     <div class="form-card">
         <h1>Setup Turn-App</h1>
-        <p class="muted">Einmalige Ersteinrichtung fuer Datenbank und Geschaeftsstelle.</p>
+        <p class="muted">Einmalige Ersteinrichtung für Datenbank und Geschäftsstelle.</p>
 
         <?php foreach ($errors as $error): ?>
             <div class="flash flash-error"><?php echo e($error); ?></div>
@@ -335,7 +335,7 @@ if (request_is_post()) {
                 <input id="club_name" name="club_name" value="<?php echo e(old_input('club_name')); ?>" required>
             </div>
 
-            <h3>Erste Geschaeftsstelle</h3>
+            <h3>Erste Geschäftsstelle</h3>
             <div class="two-col">
                 <div>
                     <label for="office_user">Benutzername</label>

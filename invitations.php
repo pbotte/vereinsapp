@@ -26,7 +26,7 @@ if (request_is_post()) {
         if ($action === 'delete_invitation') {
             $invitationId = (int) ($_POST['invitation_id'] ?? 0);
             if ($invitationId < 1) {
-                throw new RuntimeException('Ungueltige Einladung.');
+                throw new RuntimeException('Ungültige Einladung.');
             }
 
             if ($user['role'] === 'geschaeftsstelle') {
@@ -34,7 +34,7 @@ if (request_is_post()) {
                 $deleteStmt->execute(['id' => $invitationId]);
             } elseif ($user['role'] === 'uebungsleiter') {
                 if ($allowedGroupIds === []) {
-                    throw new RuntimeException('Keine Berechtigung fuer diese Einladung.');
+                    throw new RuntimeException('Keine Berechtigung für diese Einladung.');
                 }
                 $deletePlaceholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
                 $deleteParams = array_merge([$invitationId], $allowedGroupIds);
@@ -56,16 +56,16 @@ if (request_is_post()) {
             }
 
             if ($deleteStmt->rowCount() < 1) {
-                throw new RuntimeException('Einladung konnte nicht geloescht werden (keine Berechtigung oder nicht gefunden).');
+                throw new RuntimeException('Einladung konnte nicht gelöscht werden (keine Berechtigung oder nicht gefunden).');
             }
 
             audit_log('delete', 'invitation', $invitationId);
-            set_flash('success', 'Einladung geloescht.');
+            set_flash('success', 'Einladung gelöscht.');
             redirect('invitations.php');
         }
 
         if ($allowedGroupIds === []) {
-            throw new RuntimeException('Keine Gruppe verfuegbar.');
+            throw new RuntimeException('Keine Gruppe verfügbar.');
         }
 
         $groupId = (int) ($_POST['group_id'] ?? 0);
@@ -73,13 +73,13 @@ if (request_is_post()) {
         $groupJoinUrlRaw = trim((string) ($_POST['group_join_url'] ?? ''));
         $groupJoinUrl = $groupJoinUrlRaw === '' ? null : $groupJoinUrlRaw;
         if (!in_array($groupId, $allowedGroupIds, true)) {
-            throw new RuntimeException('Keine Berechtigung fuer diese Gruppe.');
+            throw new RuntimeException('Keine Berechtigung für diese Gruppe.');
         }
         if ($groupJoinUrl !== null) {
             $isValidUrl = filter_var($groupJoinUrl, FILTER_VALIDATE_URL) !== false;
             $scheme = (string) parse_url($groupJoinUrl, PHP_URL_SCHEME);
             if (!$isValidUrl || !in_array(strtolower($scheme), ['http', 'https'], true)) {
-                throw new RuntimeException('Der Gruppen-Link muss eine gueltige URL mit http:// oder https:// sein.');
+                throw new RuntimeException('Der Gruppen-Link muss eine gültige URL mit http:// oder https:// sein.');
             }
         }
 
@@ -89,7 +89,7 @@ if (request_is_post()) {
 
         $expires = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $expiresAtDate . ' 23:59:59');
         if (!$expires) {
-            throw new RuntimeException('Ablaufdatum ist ungueltig.');
+            throw new RuntimeException('Ablaufdatum ist ungültig.');
         }
 
         $token = bin2hex(random_bytes(16));
@@ -152,7 +152,7 @@ render_header('Einladungen / QR-Code', $user);
 
 <div class="form-card">
     <h2>Neue gruppenspezifische Einladung</h2>
-    <p class="muted">Mehrfach nutzbar, Ablaufdatum standardmaessig 14 Tage.</p>
+    <p class="muted">Mehrfach nutzbar, Ablaufdatum standardmäßig 14 Tage.</p>
     <form method="post">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="action" value="create_invitation">
@@ -204,18 +204,18 @@ render_header('Einladungen / QR-Code', $user);
             <p>Token: <code><?php echo e((string) $invite['token']); ?></code></p>
             <p>Ablauf: <?php echo e((string) $invite['expires_at']); ?></p>
             <p>Nutzungen: <?php echo e((string) $invite['usage_count']); ?></p>
-            <p><a href="<?php echo e($link); ?>" target="_blank" rel="noopener">Einladungslink oeffnen</a></p>
+            <p><a href="<?php echo e($link); ?>" target="_blank" rel="noopener">Einladungslink öffnen</a></p>
             <?php if (trim((string) ($invite['group_join_url'] ?? '')) !== ''): ?>
-                <p><a href="<?php echo e((string) $invite['group_join_url']); ?>" target="_blank" rel="noopener">Gruppen-Link oeffnen</a></p>
+                <p><a href="<?php echo e((string) $invite['group_join_url']); ?>" target="_blank" rel="noopener">Gruppen-Link öffnen</a></p>
             <?php endif; ?>
             <img class="qr-box" src="<?php echo e($qrUrl); ?>" alt="QR Code">
-            <small>Der QR-Code enthaelt den Token-Link.</small>
+            <small>Der QR-Code enthält den Token-Link.</small>
             <?php if ($canDeleteInvite): ?>
-                <form method="post" style="margin-top:10px" onsubmit="return confirm('Einladung wirklich loeschen?');">
+                <form method="post" style="margin-top:10px" onsubmit="return confirm('Einladung wirklich löschen?');">
                     <?php echo csrf_field(); ?>
                     <input type="hidden" name="action" value="delete_invitation">
                     <input type="hidden" name="invitation_id" value="<?php echo e((string) $invite['id']); ?>">
-                    <button type="submit" class="btn-danger">Einladung loeschen</button>
+                    <button type="submit" class="btn-danger">Einladung löschen</button>
                 </form>
             <?php endif; ?>
         </article>

@@ -114,7 +114,7 @@ if (request_is_post()) {
             if ($action === 'create') {
                 $initialGroupId = (int) ($_POST['initial_group_id'] ?? 0);
                 if (!in_array($initialGroupId, $allowedGroupIds, true)) {
-                    throw new RuntimeException('Bitte eine gueltige Gruppe auswaehlen.');
+                    throw new RuntimeException('Bitte eine gültige Gruppe auswählen.');
                 }
 
                 $duplicateStmt = $pdo->prepare(
@@ -194,7 +194,7 @@ if (request_is_post()) {
             if ($action === 'update') {
                 $assistantId = (int) ($_POST['id'] ?? 0);
                 if (!coach_assistants_is_visible($pdo, $assistantId, $allowedGroupIds)) {
-                    throw new RuntimeException('Assistent wurde nicht gefunden oder gehoert nicht zu deinen Gruppen.');
+                    throw new RuntimeException('Assistent wurde nicht gefunden oder gehört nicht zu deinen Gruppen.');
                 }
 
                 $payload['id'] = $assistantId;
@@ -227,7 +227,7 @@ if (request_is_post()) {
         if ($action === 'delete') {
             $assistantId = (int) ($_POST['id'] ?? 0);
             if (!coach_assistants_is_visible($pdo, $assistantId, $allowedGroupIds)) {
-                throw new RuntimeException('Assistent wurde nicht gefunden oder gehoert nicht zu deinen Gruppen.');
+                throw new RuntimeException('Assistent wurde nicht gefunden oder gehört nicht zu deinen Gruppen.');
             }
 
             $assignmentStmt = $pdo->prepare('SELECT group_id FROM group_assistants WHERE assistant_id = :assistant_id');
@@ -236,7 +236,7 @@ if (request_is_post()) {
             foreach ($assignmentRows as $assignmentRow) {
                 $assignedGroupId = (int) ($assignmentRow['group_id'] ?? 0);
                 if (!in_array($assignedGroupId, $allowedGroupIds, true)) {
-                    throw new RuntimeException('Loeschen nicht erlaubt: Assistent ist auch anderen Gruppen zugeordnet.');
+                    throw new RuntimeException('Löschen nicht erlaubt: Assistent ist auch anderen Gruppen zugeordnet.');
                 }
             }
 
@@ -247,7 +247,7 @@ if (request_is_post()) {
             $deleteStmt->execute(['id' => $assistantId]);
             audit_log('delete', 'assistant', $assistantId, ['source' => 'assistants_uebungsleiter']);
 
-            set_flash('success', 'Assistent geloescht.');
+            set_flash('success', 'Assistent gelöscht.');
             redirect(coach_assistants_redirect_path($selectedGroupForRedirect));
         }
     } catch (Throwable $e) {
@@ -404,7 +404,7 @@ render_header('Assistenten', $user);
                 <input id="create_email" name="email" type="email" value="<?php echo e($isCreateDialogOpen ? trim((string) ($_POST['email'] ?? '')) : ''); ?>">
             </div>
             <div>
-                <label for="create_street">Strasse + Hausnummer</label>
+                <label for="create_street">Straße + Hausnummer</label>
                 <input id="create_street" name="street" value="<?php echo e($isCreateDialogOpen ? trim((string) ($_POST['street'] ?? '')) : ''); ?>">
             </div>
             <div>
@@ -440,7 +440,7 @@ render_header('Assistenten', $user);
 
         <div class="inline-form" style="justify-content:flex-end">
             <button type="submit">Anlegen</button>
-            <button type="button" class="btn-secondary" onclick="appCloseDialog('assistant-create-dialog')">Schliessen</button>
+            <button type="button" class="btn-secondary" onclick="appCloseDialog('assistant-create-dialog')">Schließen</button>
         </div>
     </form>
 </dialog>
@@ -481,12 +481,12 @@ render_header('Assistenten', $user);
                     <td>
                         <div class="inline-form">
                             <button type="button" class="btn btn-secondary" onclick="appOpenDialog('<?php echo e($editDialogId); ?>')">Bearbeiten</button>
-                            <form method="post" onsubmit="return confirm('Assistent <?php echo e($fullName); ?> wirklich loeschen?');">
+                            <form method="post" onsubmit="return confirm('Assistent <?php echo e($fullName); ?> wirklich löschen?');">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?php echo e((string) $assistantId); ?>">
                                 <input type="hidden" name="selected_group_id" value="<?php echo e((string) $selectedGroupId); ?>">
-                                <button type="submit" class="btn-danger">Loeschen</button>
+                                <button type="submit" class="btn-danger">Löschen</button>
                             </form>
                         </div>
                     </td>
@@ -560,7 +560,7 @@ render_header('Assistenten', $user);
                                 >
                             </div>
                             <div>
-                                <label for="edit_street_<?php echo e((string) $assistantId); ?>">Strasse + Hausnummer</label>
+                                <label for="edit_street_<?php echo e((string) $assistantId); ?>">Straße + Hausnummer</label>
                                 <input
                                     id="edit_street_<?php echo e((string) $assistantId); ?>"
                                     name="street"
@@ -624,7 +624,7 @@ render_header('Assistenten', $user);
 
                         <div class="inline-form" style="justify-content:flex-end">
                             <button type="submit">Speichern</button>
-                            <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($editDialogId); ?>')">Schliessen</button>
+                            <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($editDialogId); ?>')">Schließen</button>
                         </div>
                     </form>
                 </dialog>
