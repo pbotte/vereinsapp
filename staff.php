@@ -40,7 +40,6 @@ if (request_is_post()) {
             $firstName = trim((string) ($_POST['first_name'] ?? ''));
             $lastName = trim((string) ($_POST['last_name'] ?? ''));
             $birthdate = trim((string) ($_POST['birthdate'] ?? ''));
-            $turnIdRaw = trim((string) ($_POST['turn_id'] ?? ''));
             $clubMemberId = trim((string) ($_POST['club_member_id'] ?? ''));
 
             if ($firstName === '' || $lastName === '' || $birthdate === '') {
@@ -48,23 +47,8 @@ if (request_is_post()) {
             }
 
             $id = (int) ($_POST['id'] ?? 0);
-            $turnId = null;
-            if ($turnIdRaw !== '') {
-                if (!is_valid_turn_id($turnIdRaw)) {
-                    throw new RuntimeException('TurnID ungueltig.');
-                }
-                $existsStmt = $pdo->prepare(
-                    sprintf('SELECT id FROM %s WHERE turn_id = :turn_id AND id <> :id LIMIT 1', $meta['table'])
-                );
-                $existsStmt->execute(['turn_id' => $turnIdRaw, 'id' => $id]);
-                if ($existsStmt->fetchColumn()) {
-                    throw new RuntimeException('TurnID bereits vergeben.');
-                }
-                $turnId = $turnIdRaw;
-            }
 
             $payload = [
-                'turn_id' => $turnId,
                 'club_member_id' => $clubMemberId !== '' ? $clubMemberId : null,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -88,11 +72,11 @@ if (request_is_post()) {
                     $stmt = $pdo->prepare(
                         sprintf(
                             'INSERT INTO %s (
-                                turn_id, club_member_id, password_hash, must_change_password,
+                                club_member_id, password_hash, must_change_password,
                                 first_name, last_name, birthdate, street, zip, city, mobile, email, notes,
                                 mother_name, mother_mobile, father_name, father_mobile
                             ) VALUES (
-                                :turn_id, :club_member_id, :password_hash, 1,
+                                :club_member_id, :password_hash, 1,
                                 :first_name, :last_name, :birthdate, :street, :zip, :city, :mobile, :email, :notes,
                                 :mother_name, :mother_mobile, :father_name, :father_mobile
                             )',
@@ -103,10 +87,10 @@ if (request_is_post()) {
                     $stmt = $pdo->prepare(
                         sprintf(
                             'INSERT INTO %s (
-                                turn_id, club_member_id, password_hash, must_change_password,
+                                club_member_id, password_hash, must_change_password,
                                 first_name, last_name, birthdate, street, zip, city, mobile, email, notes
                             ) VALUES (
-                                :turn_id, :club_member_id, :password_hash, 1,
+                                :club_member_id, :password_hash, 1,
                                 :first_name, :last_name, :birthdate, :street, :zip, :city, :mobile, :email, :notes
                             )',
                             $meta['table']
@@ -123,7 +107,6 @@ if (request_is_post()) {
                     'success',
                     $meta['label']
                     . ' angelegt.'
-                    . ($turnId !== null ? ' TurnID: ' . $turnId . ' |' : '')
                     . ' Initialpasswort: ' . birthdate_password($birthdate)
                 );
                 redirect('staff.php?type=' . $type);
@@ -138,7 +121,6 @@ if (request_is_post()) {
                     $stmt = $pdo->prepare(
                         sprintf(
                             'UPDATE %s SET
-                                turn_id = :turn_id,
                                 club_member_id = :club_member_id,
                                 first_name = :first_name,
                                 last_name = :last_name,
@@ -161,7 +143,6 @@ if (request_is_post()) {
                     $stmt = $pdo->prepare(
                         sprintf(
                             'UPDATE %s SET
-                                turn_id = :turn_id,
                                 club_member_id = :club_member_id,
                                 first_name = :first_name,
                                 last_name = :last_name,
@@ -222,7 +203,7 @@ if ($editId > 0) {
 
 $listStmt = $pdo->query(
     sprintf(
-        'SELECT id, turn_id, club_member_id, first_name, last_name, birthdate, mobile, email
+        'SELECT id, club_member_id, first_name, last_name, birthdate, mobile, email
          FROM %s
          ORDER BY last_name, first_name',
         $meta['table']
@@ -250,10 +231,6 @@ render_header($meta['label'] . ' CRUD', $user);
         <?php endif; ?>
 
         <div class="two-col">
-            <div>
-                <label for="turn_id">TurnID (optional, max 16)</label>
-                <input id="turn_id" name="turn_id" value="<?php echo e((string) ($editRecord['turn_id'] ?? '')); ?>">
-            </div>
             <div>
                 <label for="club_member_id">VereinsMitgliedsID</label>
                 <input id="club_member_id" name="club_member_id" value="<?php echo e((string) ($editRecord['club_member_id'] ?? '')); ?>">
@@ -328,7 +305,6 @@ render_header($meta['label'] . ' CRUD', $user);
         <thead>
         <tr>
             <th>Name</th>
-            <th>TurnID</th>
             <th>MitgliedsID</th>
             <th>Geburtsdatum</th>
             <th>Kontakt</th>
@@ -339,7 +315,6 @@ render_header($meta['label'] . ' CRUD', $user);
         <?php foreach ($records as $record): ?>
             <tr>
                 <td><?php echo e((string) $record['last_name'] . ', ' . $record['first_name']); ?></td>
-                <td><?php echo e((string) $record['turn_id']); ?></td>
                 <td><?php echo e((string) ($record['club_member_id'] ?? '')); ?></td>
                 <td><?php echo e((string) $record['birthdate']); ?></td>
                 <td>

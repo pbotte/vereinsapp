@@ -192,3 +192,16 @@ function attach_athlete_to_group(PDO $pdo, int $athleteId, int $groupId): bool
     $stmt->execute(['athlete_id' => $athleteId, 'group_id' => $groupId]);
     return true;
 }
+
+function purge_expired_invitations(): void
+{
+    if (!app_is_installed()) {
+        return;
+    }
+
+    try {
+        db()->exec('DELETE FROM invitations WHERE expires_at < NOW()');
+    } catch (Throwable $e) {
+        // Best effort cleanup.
+    }
+}

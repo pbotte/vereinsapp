@@ -62,7 +62,7 @@ $athleteStmt->execute($params);
 $athletes = $athleteStmt->fetchAll();
 
 $coachSql =
-    'SELECT g.name AS group_name, c.turn_id, c.club_member_id, c.first_name, c.last_name, c.birthdate, c.mobile, c.email
+    'SELECT g.name AS group_name, c.club_member_id, c.first_name, c.last_name, c.birthdate, c.mobile, c.email
      FROM group_coaches gc
      INNER JOIN training_groups g ON g.id = gc.group_id
      INNER JOIN coaches c ON c.id = gc.coach_id
@@ -73,7 +73,7 @@ $coachStmt->execute($params);
 $coaches = $coachStmt->fetchAll();
 
 $assistantSql =
-    'SELECT g.name AS group_name, a.turn_id, a.club_member_id, a.first_name, a.last_name, a.birthdate, a.mobile, a.email
+    'SELECT g.name AS group_name, a.club_member_id, a.first_name, a.last_name, a.birthdate, a.mobile, a.email
      FROM group_assistants ga
      INNER JOIN training_groups g ON g.id = ga.group_id
      INNER JOIN assistants a ON a.id = ga.assistant_id
@@ -153,7 +153,6 @@ render_header('Alle Teilnehmerlisten', $user);
             <tr>
                 <th>Gruppe</th>
                 <th>Name</th>
-                <th>TurnID</th>
                 <th>MitgliedsID</th>
                 <th>Geburtsdatum</th>
                 <th>Kontakt</th>
@@ -164,7 +163,6 @@ render_header('Alle Teilnehmerlisten', $user);
                 <tr>
                     <td><?php echo e((string) $c['group_name']); ?></td>
                     <td><?php echo e((string) $c['last_name'] . ', ' . $c['first_name']); ?></td>
-                    <td><?php echo e((string) $c['turn_id']); ?></td>
                     <td><?php echo e((string) ($c['club_member_id'] ?? '')); ?></td>
                     <td><?php echo e((string) $c['birthdate']); ?></td>
                     <td><?php echo e((string) ($c['mobile'] ?? '')); ?><br><?php echo e((string) ($c['email'] ?? '')); ?></td>
@@ -183,7 +181,6 @@ render_header('Alle Teilnehmerlisten', $user);
             <tr>
                 <th>Gruppe</th>
                 <th>Name</th>
-                <th>TurnID</th>
                 <th>MitgliedsID</th>
                 <th>Geburtsdatum</th>
                 <th>Kontakt</th>
@@ -194,7 +191,6 @@ render_header('Alle Teilnehmerlisten', $user);
                 <tr>
                     <td><?php echo e((string) $a['group_name']); ?></td>
                     <td><?php echo e((string) $a['last_name'] . ', ' . $a['first_name']); ?></td>
-                    <td><?php echo e((string) $a['turn_id']); ?></td>
                     <td><?php echo e((string) ($a['club_member_id'] ?? '')); ?></td>
                     <td><?php echo e((string) $a['birthdate']); ?></td>
                     <td><?php echo e((string) ($a['mobile'] ?? '')); ?><br><?php echo e((string) ($a['email'] ?? '')); ?></td>

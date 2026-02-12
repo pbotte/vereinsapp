@@ -30,9 +30,16 @@ function login_guard_status(PDO $pdo, string $role, string $firstName, string $l
         login_key_ip($ip),
     ];
 
-    $stmt = $pdo->prepare('SELECT throttle_key, locked_until FROM login_throttles WHERE throttle_key IN (?, ?)');
-    $stmt->execute($keys);
-    $rows = $stmt->fetchAll();
+    try {
+        $stmt = $pdo->prepare('SELECT throttle_key, locked_until FROM login_throttles WHERE throttle_key IN (?, ?)');
+        $stmt->execute($keys);
+        $rows = $stmt->fetchAll();
+    } catch (Throwable $e) {
+        return [
+            'blocked' => false,
+            'blocked_until' => null,
+        ];
+    }
 
     $blockedUntil = null;
     $nowTs = time();
@@ -77,8 +84,12 @@ function login_guard_register_failure(PDO $pdo, string $role, string $firstName,
         ],
     ];
 
-    foreach ($entries as $entry) {
-        login_guard_upsert_failure($pdo, $entry);
+    try {
+        foreach ($entries as $entry) {
+            login_guard_upsert_failure($pdo, $entry);
+        }
+    } catch (Throwable $e) {
+        // Bei DB-Problemen keine harte Login-Fehlfunktion erzeugen.
     }
 }
 
@@ -158,15 +169,22 @@ function login_guard_upsert_failure(PDO $pdo, array $entry): void
 
 function login_guard_clear_identity(PDO $pdo, string $role, string $firstName, string $lastName, string $ip): void
 {
-    $key = login_key_identity($role, $firstName, $lastName, $ip);
-    $stmt = $pdo->prepare('DELETE FROM login_throttles WHERE throttle_key = :throttle_key');
-    $stmt->execute(['throttle_key' => $key]);
+    try {
+        $key = login_key_identity($role, $firstName, $lastName, $ip);
+        $stmt = $pdo->prepare('DELETE FROM login_throttles WHERE throttle_key = :throttle_key');
+        $stmt->execute(['throttle_key' => $key]);
+    } catch (Throwable $e) {
+        // Ignorieren, um erfolgreichen Login nicht zu blockieren.
+    }
 }
 
 function login_guard_cleanup(PDO $pdo): void
 {
-    $cutoff = date('Y-m-d H:i:s', time() - (7 * 24 * 60 * 60));
-    $stmt = $pdo->prepare('DELETE FROM login_throttles WHERE updated_at < :cutoff');
-    $stmt->execute(['cutoff' => $cutoff]);
+    try {
+        $cutoff = date('Y-m-d H:i:s', time() - (7 * 24 * 60 * 60));
+        $stmt = $pdo->prepare('DELETE FROM login_throttles WHERE updated_at < :cutoff');
+        $stmt->execute(['cutoff' => $cutoff]);
+    } catch (Throwable $e) {
+        // Best effort cleanup.
+    }
 }
-

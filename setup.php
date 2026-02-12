@@ -89,7 +89,6 @@ if (request_is_post()) {
 
                 'CREATE TABLE IF NOT EXISTS coaches (
                     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                    turn_id VARCHAR(16) NULL UNIQUE,
                     club_member_id VARCHAR(64) NULL,
                     password_hash VARCHAR(255) NOT NULL,
                     must_change_password TINYINT(1) NOT NULL DEFAULT 1,
@@ -108,7 +107,6 @@ if (request_is_post()) {
 
                 'CREATE TABLE IF NOT EXISTS assistants (
                     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                    turn_id VARCHAR(16) NULL UNIQUE,
                     club_member_id VARCHAR(64) NULL,
                     password_hash VARCHAR(255) NOT NULL,
                     must_change_password TINYINT(1) NOT NULL DEFAULT 1,
@@ -194,6 +192,7 @@ if (request_is_post()) {
                     group_id INT UNSIGNED NOT NULL,
                     token VARCHAR(64) NOT NULL UNIQUE,
                     expires_at DATETIME NOT NULL,
+                    group_join_url VARCHAR(1024) NULL,
                     multi_use TINYINT(1) NOT NULL DEFAULT 1,
                     usage_count INT UNSIGNED NOT NULL DEFAULT 0,
                     created_by_role ENUM(\'geschaeftsstelle\',\'uebungsleiter\',\'assistent\') NOT NULL,
@@ -213,6 +212,22 @@ if (request_is_post()) {
                     payload LONGTEXT NULL,
                     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     INDEX idx_audit_created_at (created_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+
+                'CREATE TABLE IF NOT EXISTS login_throttles (
+                    throttle_key CHAR(64) PRIMARY KEY,
+                    scope VARCHAR(20) NOT NULL,
+                    role VARCHAR(40) NULL,
+                    first_name_norm VARCHAR(120) NULL,
+                    last_name_norm VARCHAR(120) NULL,
+                    ip_address VARCHAR(64) NOT NULL,
+                    failed_count INT NOT NULL DEFAULT 0,
+                    window_started_at DATETIME NOT NULL,
+                    locked_until DATETIME NULL,
+                    last_failed_at DATETIME NULL,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX idx_login_throttles_locked_until (locked_until),
+                    INDEX idx_login_throttles_updated_at (updated_at)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
             ];
 

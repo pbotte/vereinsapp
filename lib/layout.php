@@ -18,9 +18,16 @@ function navigation_items(?array $user): array
         $items[] = ['href' => 'groups.php', 'label' => 'Gruppen'];
     }
 
+    if (in_array($role, ['uebungsleiter', 'assistent'], true)) {
+        $items[] = ['href' => 'birthdays.php', 'label' => 'Geburtstagskinder'];
+    }
+
+    if ($role === 'uebungsleiter') {
+        $items[] = ['href' => 'groups-leave.php', 'label' => 'Sportler austragen'];
+    }
+
     if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
         $items[] = ['href' => 'invitations.php', 'label' => 'Einladungen'];
-        $items[] = ['href' => 'athletes.php', 'label' => 'Sportler aufnehmen'];
     }
 
     if ($role === 'geschaeftsstelle') {
@@ -52,6 +59,8 @@ function render_header(string $title, ?array $user = null): void
     $clubName = (string) ($settings['club_name'] ?? 'Turn-App');
     $navItems = navigation_items($user);
     $currentPath = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $cssVersion = file_exists(APP_ROOT . '/assets/css/app.css') ? (string) filemtime(APP_ROOT . '/assets/css/app.css') : '1';
+    $jsVersion = file_exists(APP_ROOT . '/assets/js/app.js') ? (string) filemtime(APP_ROOT . '/assets/js/app.js') : '1';
 
     echo '<!DOCTYPE html>';
     echo '<html lang="de">';
@@ -59,7 +68,8 @@ function render_header(string $title, ?array $user = null): void
     echo '<meta charset="UTF-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1.0">';
     echo '<title>' . e($title) . ' - ' . e($clubName) . '</title>';
-    echo '<link rel="stylesheet" href="assets/css/app.css">';
+    echo '<link rel="stylesheet" href="assets/css/app.css?v=' . e($cssVersion) . '">';
+    echo '<script src="assets/js/app.js?v=' . e($jsVersion) . '" defer></script>';
     echo '</head>';
     echo '<body>';
     echo '<div class="app-shell">';
@@ -105,7 +115,6 @@ function render_footer(): void
     echo '</main>';
     echo '</div>';
     echo '</div>';
-    echo '<script src="assets/js/app.js"></script>';
     echo '</body>';
     echo '</html>';
 }

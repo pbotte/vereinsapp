@@ -87,56 +87,20 @@ function app_settings(): array
     return $settings;
 }
 
-function ensure_turn_id_is_nullable(): void
-{
-    static $done = false;
-    if ($done) {
-        return;
-    }
-    $done = true;
-
-    if (!app_is_installed()) {
-        return;
-    }
-
-    try {
-        $pdo = db();
-        $tables = ['athletes', 'assistants', 'coaches'];
-        $checkStmt = $pdo->prepare(
-            "SELECT IS_NULLABLE
-             FROM information_schema.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE()
-               AND TABLE_NAME = :table_name
-               AND COLUMN_NAME = 'turn_id'
-             LIMIT 1"
-        );
-
-        foreach ($tables as $table) {
-            $checkStmt->execute(['table_name' => $table]);
-            $nullable = $checkStmt->fetchColumn();
-            if ($nullable === 'NO') {
-                $pdo->exec("ALTER TABLE `{$table}` MODIFY `turn_id` VARCHAR(16) NULL");
-            }
-        }
-    } catch (Throwable $e) {
-        // Falls keine Rechte fuer ALTER vorhanden sind, laeuft die App weiter.
-    }
-}
-
 if (!app_is_installed() && !is_setup_script()) {
     header('Location: setup.php');
     exit;
 }
 
-if (app_is_installed()) {
-    ensure_turn_id_is_nullable();
-}
-
 require_once APP_ROOT . '/lib/helpers.php';
 require_once APP_ROOT . '/lib/auth.php';
 require_once APP_ROOT . '/lib/audit.php';
+require_once APP_ROOT . '/lib/login_guard.php';
 require_once APP_ROOT . '/lib/layout.php';
 
-if (app_is_installed() && random_int(1, 20) === 1) {
-    purge_old_audit_logs();
+if (app_is_installed()) {
+    purge_expired_invitations();
+    if (random_int(1, 20) === 1) {
+        purge_old_audit_logs();
+    }
 }

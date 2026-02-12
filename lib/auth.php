@@ -122,7 +122,17 @@ function is_logged_in(): bool
     return current_user() !== null;
 }
 
+function user_must_change_password(array $user): bool
+{
+    $role = (string) ($user['role'] ?? '');
+    if (!in_array($role, ['sportler', 'assistent', 'uebungsleiter'], true)) {
+        return false;
+    }
+
+    return (int) ($user['must_change_password'] ?? 0) === 1;
+}
+
 function athlete_must_change_password(array $user): bool
 {
-    return $user['role'] === 'sportler' && (int) ($user['must_change_password'] ?? 0) === 1;
+    return $user['role'] === 'sportler' && user_must_change_password($user);
 }

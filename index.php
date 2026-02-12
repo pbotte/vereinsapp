@@ -23,24 +23,50 @@ if (request_is_post()) {
     $firstName = trim((string) ($_POST['first_name'] ?? ''));
     $lastName = trim((string) ($_POST['last_name'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
+    $ip = login_client_ip();
 
     if ($firstName === '' || $lastName === '' || $password === '') {
         $errors[] = 'Bitte Vorname, Nachname und Passwort eingeben.';
     } elseif (!isset(ROLE_CONFIG[$role])) {
         $errors[] = 'Ungueltige Rolle.';
     } else {
-        if (login_user($role, $firstName, $lastName, $password)) {
-            $user = current_user();
-            if ($user !== null) {
-                audit_log('login', $user['role'], (int) $user['id']);
-                if (athlete_must_change_password($user)) {
-                    set_flash('error', 'Bitte zunaechst dein Passwort aendern.');
-                    redirect('password.php');
+        $pdo = db();
+        $guard = login_guard_status($pdo, $role, $firstName, $lastName, $ip);
+        if ((bool) $guard['blocked']) {
+            usleep(2000000);
+            $until = (string) ($guard['blocked_until'] ?? '');
+            $errors[] = $until !== ''
+                ? 'Zu viele fehlgeschlagene Login-Versuche. Bitte erneut ab ' . $until . '.'
+                : 'Zu viele fehlgeschlagene Login-Versuche. Bitte spaeter erneut versuchen.';
+        } else {
+            if (login_user($role, $firstName, $lastName, $password)) {
+                login_guard_clear_identity($pdo, $role, $firstName, $lastName, $ip);
+                if (random_int(1, 20) === 1) {
+                    login_guard_cleanup($pdo);
                 }
+                $user = current_user();
+                if ($user !== null) {
+                    audit_log('login', $user['role'], (int) $user['id']);
+                    if (user_must_change_password($user)) {
+                        set_flash('error', 'Bitte zunaechst dein Passwort aendern.');
+                        redirect('password.php');
+                    }
+                }
+                redirect('dashboard.php');
             }
-            redirect('dashboard.php');
+
+            usleep(2000000);
+            login_guard_register_failure($pdo, $role, $firstName, $lastName, $ip);
+            $guardAfterFailure = login_guard_status($pdo, $role, $firstName, $lastName, $ip);
+            if ((bool) $guardAfterFailure['blocked']) {
+                $until = (string) ($guardAfterFailure['blocked_until'] ?? '');
+                $errors[] = $until !== ''
+                    ? 'Login fehlgeschlagen. Konto temporaer gesperrt bis ' . $until . '.'
+                    : 'Login fehlgeschlagen. Konto temporaer gesperrt.';
+            } else {
+                $errors[] = 'Login fehlgeschlagen.';
+            }
         }
-        $errors[] = 'Login fehlgeschlagen.';
     }
 }
 

@@ -43,6 +43,10 @@ body {
     z-index: 40;
 }
 
+.sidebar.closed-desktop {
+    display: none;
+}
+
 .sidebar-head {
     padding: 8px 10px;
 }
@@ -114,13 +118,15 @@ body {
     border-radius: 12px;
     border: 1px solid var(--line);
     background: #fff;
-    display: none;
+    display: inline-flex;
     justify-content: center;
     align-items: center;
     flex-direction: column;
     gap: 4px;
     cursor: pointer;
     box-shadow: var(--shadow);
+    position: relative;
+    z-index: 60;
 }
 
 .menu-toggle span {
@@ -273,6 +279,41 @@ small,
     margin: 7vh auto;
 }
 
+.profile-page {
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+.profile-main {
+    padding: 20px;
+}
+
+.profile-form {
+    gap: 14px;
+}
+
+.profile-section {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.62);
+    padding: 14px;
+}
+
+.profile-section-title {
+    margin: 0 0 10px;
+    font-size: 1.02rem;
+}
+
+.profile-readonly input[readonly] {
+    background: #f8fafc;
+    color: #334155;
+}
+
+.profile-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
 .qr-box {
     width: 200px;
     height: 200px;
@@ -280,7 +321,17 @@ small,
     border: 1px solid var(--line);
 }
 
-@media (max-width: 960px) {
+dialog.form-card {
+    width: min(520px, 94vw);
+    border: 1px solid var(--line);
+    padding: 16px;
+}
+
+dialog::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+}
+
+@media (max-width: 1200px) {
     .menu-toggle {
         display: inline-flex;
     }
@@ -297,5 +348,13 @@ small,
 
     .content {
         padding: 0 12px 20px;
+    }
+
+    .profile-main {
+        padding: 14px;
+    }
+
+    .profile-section {
+        padding: 12px;
     }
 }

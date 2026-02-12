@@ -65,12 +65,19 @@ Moderne PHP/MariaDB Web-App fuer Vereins- und Gruppenverwaltung mit getrennten K
 - Mehrfachnutzung
 - Ablaufdatum (Standard 14 Tage)
 - QR-Code enthaelt Link mit Token
+- Optionaler Gruppen-Link pro Einladung (z. B. WhatsApp), Anzeige nach erfolgreicher Sportler-Anmeldung
 
 ### Protokollierung
 
 - Audit-Log fuer CRUD/Account-Aktionen
 - Speicherung in `audit_logs`
 - automatische Bereinigung nach `log_retention_days` (Standard 90)
+
+### Login-Sicherheit
+
+- Brute-Force-Schutz auf `index.php` ueber DB-gestuetzte Throttles (`login_throttles`)
+- Sperre nach mehreren Fehlversuchen (Identitaet und IP)
+- Verzoegerung von 2 Sekunden bei jedem fehlgeschlagenen Login
 
 ## UI / Layout
 
@@ -86,10 +93,10 @@ Moderne PHP/MariaDB Web-App fuer Vereins- und Gruppenverwaltung mit getrennten K
 - `dashboard.php` - Rollen-Dashboard
 - `profile.php` - Eigenes Profil
 - `password.php` - Passwortwechsel
-- `groups.php` - Gruppenansichten und Gruppenverwaltung
+- `groups.php` - Gruppenansichten, Gruppenverwaltung und manuelle Sportleraufnahme
+- `groups-leave.php` - reduzierte Gruppenansicht fuer Uebungsleiter zum Austragen von Sportlern
 - `invitations.php` - Einladungen erzeugen
 - `invitation.php` - Einladungsseite fuer Registrierung/Zuordnung
-- `athletes.php` - Manuelle Sportleraufnahme
 - `staff.php` - CRUD fuer Uebungsleiter/Assistenten
 - `participants.php` - Teilnehmerlisten + MitgliedsID Pflege
 - `logs.php` - Audit-Protokollansicht und manuelle Bereinigung
@@ -112,5 +119,6 @@ Moderne PHP/MariaDB Web-App fuer Vereins- und Gruppenverwaltung mit getrennten K
 - `E-Mail` und `Telefon` sind optional
 - Pflichtfelder: `Vorname`, `Nachname`, `Geburtsdatum`
 - Elternkontakte sind optional
-- `TurnID`: optional, alphanumerisch, max. 16 Zeichen
+- `TurnID`: nur fuer Sportler, optional, alphanumerisch, max. 16 Zeichen
 - `TurnID` wird beim Anlegen nicht automatisch von PHP gesetzt
+- Abgelaufene Einladungen werden automatisch bereinigt
