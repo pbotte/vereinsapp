@@ -14,6 +14,7 @@ $athleteEditErrors = [];
 $athleteEditDialogId = null;
 $groupEditErrors = [];
 $groupEditDialogId = null;
+$groupCrudDialogToOpen = null;
 $assistantManageErrors = [];
 $assistantDialogToOpen = null;
 $assistantDuplicate = null;
@@ -259,7 +260,7 @@ if (request_is_post() && (string) ($_POST['action'] ?? '') === 'update_selected_
     $groupEditDialogId = 'group-edit-' . $groupId;
 
     try {
-        if ($user['role'] !== 'uebungsleiter') {
+        if (!in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)) {
             throw new RuntimeException('Keine Berechtigung zum Bearbeiten der Gruppe.');
         }
         if (!in_array($groupId, $manualAllowedGroupIds, true)) {
@@ -927,11 +928,16 @@ if (
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        if ($action === 'create_group') {
+            $groupCrudDialogToOpen = 'group-create-dialog';
+        } elseif ($action === 'delete_group') {
+            $groupCrudDialogToOpen = 'group-delete-dialog';
+        }
         $errors[] = $e->getMessage();
     }
 }
 
-if ($user['role'] === 'geschaeftsstelle') {
+if (false && $user['role'] === 'geschaeftsstelle') {
     $groups = $pdo->query(
         'SELECT g.*, 
             (SELECT COUNT(*) FROM athlete_group_memberships m WHERE m.group_id = g.id AND m.left_at IS NULL) AS active_athletes,
@@ -1261,19 +1267,22 @@ if ($user['role'] === 'geschaeftsstelle') {
 }
 
 $allowedGroupIds = allowed_group_ids_for_user($pdo, $user);
-if ($allowedGroupIds === []) {
+if ($allowedGroupIds === [] && $user['role'] !== 'geschaeftsstelle') {
     render_header('Gruppen', $user);
     echo '<div class="flash flash-error">Es sind aktuell keine Gruppen zugeordnet.</div>';
     render_footer();
     return;
 }
 
-$placeholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
-$stmt = $pdo->prepare("SELECT id, name, description, whatsapp_join_url FROM training_groups WHERE id IN ({$placeholders}) ORDER BY name");
-$stmt->execute($allowedGroupIds);
-$groups = $stmt->fetchAll();
+$groups = [];
+if ($allowedGroupIds !== []) {
+    $placeholders = implode(',', array_fill(0, count($allowedGroupIds), '?'));
+    $stmt = $pdo->prepare("SELECT id, name, description, whatsapp_join_url FROM training_groups WHERE id IN ({$placeholders}) ORDER BY name");
+    $stmt->execute($allowedGroupIds);
+    $groups = $stmt->fetchAll();
+}
 
-render_header('Meine Gruppen', $user);
+render_header($user['role'] === 'geschaeftsstelle' ? 'Gruppen' : 'Meine Gruppen', $user);
 
 $selectedGroupId = (int) ($_GET['group_id'] ?? 0);
 if ($selectedGroupId < 1 && request_is_post()) {
@@ -1303,47 +1312,154 @@ foreach ($groups as $groupItem) {
     }
 }
 ?>
-<?php if ($showGroupPicker): ?>
+<?php if ($showGroupPicker || $user['role'] === 'geschaeftsstelle'): ?>
     <div class="form-card" style="margin-bottom:14px">
         <form method="get" class="inline-form">
             <label for="group_id_filter">Gruppe anzeigen</label>
-            <select id="group_id_filter" name="group_id">
-                <?php foreach ($groups as $groupOption): ?>
-                    <option value="<?php echo e((string) $groupOption['id']); ?>" <?php echo ((int) $groupOption['id'] === $selectedGroupId) ? 'selected' : ''; ?>>
-                        <?php echo e((string) $groupOption['name']); ?>
-                    </option>
-                <?php endforeach; ?>
+            <select id="group_id_filter" name="group_id" onchange="this.form.submit()">
+                <?php if ($groups === []): ?>
+                    <option value="0">Keine Gruppen vorhanden</option>
+                <?php else: ?>
+                    <?php foreach ($groups as $groupOption): ?>
+                        <option value="<?php echo e((string) $groupOption['id']); ?>" <?php echo ((int) $groupOption['id'] === $selectedGroupId) ? 'selected' : ''; ?>>
+                            <?php echo e((string) $groupOption['name']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </select>
-            <button type="submit" class="btn-secondary">Anzeigen</button>
+            <?php if ($user['role'] === 'geschaeftsstelle'): ?>
+                <div class="inline-form" style="margin-left:auto">
+                    <button type="button" class="btn-secondary" onclick="appOpenDialog('group-create-dialog')">Neue Gruppe anlegen</button>
+                    <button type="button" class="btn-secondary" onclick="appOpenDialog('group-delete-dialog')" <?php echo $selectedGroupId > 0 ? '' : 'disabled'; ?>>Gruppe löschen</button>
+                </div>
+            <?php endif; ?>
         </form>
     </div>
 <?php endif; ?>
 
-<div class="form-card" style="margin-bottom:14px">
-    <div class="inline-form" style="justify-content:space-between">
-        <h2 style="margin:0">Sportler</h2>
-        <button type="button" class="btn" onclick="appOpenDialog('manual-athlete-dialog')" <?php echo $manualGroups === [] ? 'disabled' : ''; ?>>
-            Sportler manuell aufnehmen
-        </button>
-    </div>
-</div>
+<?php if ($user['role'] === 'geschaeftsstelle'): ?>
+    <dialog id="group-create-dialog" class="form-card" <?php echo $groupCrudDialogToOpen === 'group-create-dialog' ? 'open' : ''; ?>>
+        <h3>Neue Gruppe anlegen</h3>
+        <form method="post">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="action" value="create_group">
+            <label for="create_group_name_top">Gruppenname *</label>
+            <input id="create_group_name_top" name="name" value="<?php echo e((string) ($_POST['name'] ?? '')); ?>" required>
+            <label for="create_group_description_top">Beschreibung</label>
+            <textarea id="create_group_description_top" name="description"><?php echo e((string) ($_POST['description'] ?? '')); ?></textarea>
+            <label for="create_group_whatsapp_top">WhatsApp-Beitritts-Link</label>
+            <input
+                id="create_group_whatsapp_top"
+                name="whatsapp_join_url"
+                type="url"
+                placeholder="https://chat.whatsapp.com/..."
+                value="<?php echo e((string) ($_POST['whatsapp_join_url'] ?? '')); ?>"
+            >
+            <div class="inline-form" style="justify-content:flex-end">
+                <button type="submit">Anlegen</button>
+                <button type="button" class="btn-secondary" onclick="appCloseDialog('group-create-dialog')">Schließen</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="group-delete-dialog" class="form-card" <?php echo $groupCrudDialogToOpen === 'group-delete-dialog' ? 'open' : ''; ?>>
+        <h3>Gruppe löschen</h3>
+        <?php if ($selectedGroupId > 0): ?>
+            <?php
+            $selectedGroupName = '';
+            foreach ($groups as $groupOption) {
+                if ((int) $groupOption['id'] === $selectedGroupId) {
+                    $selectedGroupName = (string) $groupOption['name'];
+                    break;
+                }
+            }
+            ?>
+            <p>Ausgewählte Gruppe: <strong><?php echo e($selectedGroupName); ?></strong></p>
+            <form method="post" onsubmit="return confirm('Gruppe wirklich löschen?');">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="action" value="delete_group">
+                <input type="hidden" name="group_id" value="<?php echo e((string) $selectedGroupId); ?>">
+                <div class="inline-form" style="justify-content:flex-end">
+                    <button type="submit" class="btn-danger">Löschen</button>
+                    <button type="button" class="btn-secondary" onclick="appCloseDialog('group-delete-dialog')">Schließen</button>
+                </div>
+            </form>
+        <?php else: ?>
+            <p class="muted">Keine Gruppe ausgewählt.</p>
+            <div class="inline-form" style="justify-content:flex-end">
+                <button type="button" class="btn-secondary" onclick="appCloseDialog('group-delete-dialog')">Schließen</button>
+            </div>
+        <?php endif; ?>
+    </dialog>
+<?php endif; ?>
+
 <?php render_manual_athlete_dialog($manualGroups, $manualErrors, $manualDuplicate, $manualDialogOpen); ?>
+<script>
+    function openManualAthleteDialogForGroup(groupId) {
+        var groupSelect = document.getElementById('manual_group_id');
+        if (groupSelect) {
+            groupSelect.value = String(groupId);
+        }
+        appOpenDialog('manual-athlete-dialog');
+    }
+</script>
+
+<?php if ($groups === []): ?>
+    <div class="form-card">
+        <p class="muted">Noch keine Gruppe vorhanden.</p>
+    </div>
+<?php endif; ?>
 
 <?php foreach ($visibleGroups as $group): ?>
     <section class="card" style="margin-bottom:14px">
-        <h2><?php echo e((string) $group['name']); ?></h2>
-        <p class="muted"><?php echo e((string) ($group['description'] ?? '')); ?></p>
+        <div class="inline-form" style="justify-content:space-between;align-items:flex-start;gap:10px">
+            <h2 style="margin:0"><?php echo e((string) $group['name']); ?></h2>
+            <?php if (in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)): ?>
+                <button type="button" class="btn btn-secondary" onclick="appOpenDialog('<?php echo e('group-edit-' . (int) $group['id']); ?>')">
+                    Gruppe bearbeiten
+                </button>
+            <?php endif; ?>
+        </div>
+        <p class="muted" style="margin-top:8px"><?php echo e((string) ($group['description'] ?? '')); ?></p>
         <?php if ((string) ($group['whatsapp_join_url'] ?? '') !== ''): ?>
             <p><a href="<?php echo e((string) $group['whatsapp_join_url']); ?>" target="_blank" rel="noopener">WhatsApp-Beitritts-Link öffnen</a></p>
         <?php endif; ?>
-        <?php if ($user['role'] === 'uebungsleiter'): ?>
-            <?php $groupDialogId = 'group-edit-' . (int) $group['id']; ?>
-            <?php $isOpenGroupDialog = $groupEditDialogId === $groupDialogId; ?>
-            <div class="inline-form" style="justify-content:flex-end;margin-bottom:10px">
-                <button type="button" class="btn btn-secondary" onclick="appOpenDialog('<?php echo e($groupDialogId); ?>')">
-                    Gruppe bearbeiten
+        <?php $groupDialogId = 'group-edit-' . (int) $group['id']; ?>
+        <?php $isOpenGroupDialog = $groupEditDialogId === $groupDialogId; ?>
+        <?php $athleteIntakeDialogId = 'athlete-intake-choice-' . (int) $group['id']; ?>
+        <div class="inline-form" style="justify-content:flex-end;margin-bottom:10px">
+            <button type="button" class="btn btn-intake" onclick="appOpenDialog('<?php echo e($athleteIntakeDialogId); ?>')">
+                Sportler aufnehmen
+            </button>
+            <?php if ($user['role'] === 'uebungsleiter'): ?>
+                <a class="btn btn-danger" href="groups-leave.php?group_id=<?php echo e((string) $group['id']); ?>">
+                    Sportler austragen
+                </a>
+            <?php endif; ?>
+        </div>
+
+        <dialog id="<?php echo e($athleteIntakeDialogId); ?>" class="form-card intake-choice-dialog">
+            <h3>Sportler aufnehmen</h3>
+            <div class="intake-choice-grid">
+                <button
+                    type="button"
+                    class="intake-choice-option"
+                    onclick="appCloseDialog('<?php echo e($athleteIntakeDialogId); ?>'); openManualAthleteDialogForGroup(<?php echo e((string) $group['id']); ?>);"
+                >
+                    <strong>Manuelle Eingabe durch Übungsleiter</strong>
+                    <small>Sportler direkt in dieser Gruppe anlegen und zuordnen.</small>
                 </button>
+                <a class="intake-choice-option" href="invitations.php">
+                    <strong>Per Einladung durch Sportler/Eltern</strong>
+                    <small>Einladungslink oder QR-Code erstellen.</small>
+                </a>
             </div>
+            <div class="inline-form" style="justify-content:flex-end">
+                <button type="button" class="btn-secondary" onclick="appCloseDialog('<?php echo e($athleteIntakeDialogId); ?>')">Schließen</button>
+            </div>
+        </dialog>
+
+        <?php if (in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)): ?>
             <dialog id="<?php echo e($groupDialogId); ?>" class="form-card">
                 <h3>Gruppe bearbeiten</h3>
                 <?php if ($isOpenGroupDialog): ?>
@@ -1402,7 +1518,7 @@ foreach ($groups as $groupItem) {
                     <th>Geburtsdatum</th>
                     <th>Alter</th>
                     <th>Kontakt</th>
-                    <?php if ($user['role'] === 'uebungsleiter'): ?>
+                    <?php if (in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)): ?>
                         <th>Adresse</th>
                         <th>E-Mail</th>
                         <th>Bemerkungen</th>
@@ -1423,7 +1539,7 @@ foreach ($groups as $groupItem) {
                                 Papa: <?php echo e((string) ($p['father_mobile'] ?? '-')); ?>
                             <?php endif; ?>
                         </td>
-                        <?php if ($user['role'] === 'uebungsleiter'): ?>
+                        <?php if (in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)): ?>
                             <td><?php echo e((string) trim(($p['street'] ?? '') . ' ' . ($p['zip'] ?? '') . ' ' . ($p['city'] ?? ''))); ?></td>
                             <td><?php echo e((string) ($p['email'] ?? '')); ?></td>
                             <td><?php echo e((string) ($p['notes'] ?? '')); ?></td>
@@ -1443,7 +1559,7 @@ foreach ($groups as $groupItem) {
             </table>
         </div>
 
-        <?php if ($user['role'] === 'uebungsleiter'): ?>
+        <?php if (in_array($user['role'], ['uebungsleiter', 'geschaeftsstelle'], true)): ?>
             <?php foreach ($participants as $participant): ?>
                 <?php render_athlete_edit_dialog($participant, (int) $group['id'], $user, $athleteEditErrors, $athleteEditDialogId); ?>
             <?php endforeach; ?>

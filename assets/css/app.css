@@ -239,6 +239,15 @@ button:hover,
     background: #334155;
 }
 
+.btn-intake {
+    background: linear-gradient(145deg, #0284c7, #0ea5e9);
+    box-shadow: 0 8px 16px rgba(2, 132, 199, 0.24);
+}
+
+.btn-intake:hover {
+    background: linear-gradient(145deg, #0369a1, #0284c7);
+}
+
 .inline-form {
     display: flex;
     flex-wrap: wrap;
@@ -490,6 +499,50 @@ dialog.form-card {
     width: min(520px, 94vw);
     border: 1px solid var(--line);
     padding: 16px;
+}
+
+.intake-choice-dialog {
+    width: min(700px, 94vw);
+}
+
+.intake-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+    margin: 8px 0 12px;
+}
+
+.intake-choice-option {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid #bfdbfe;
+    color: #0f172a;
+    text-decoration: none;
+    background: linear-gradient(180deg, #f0f9ff, #ffffff);
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.intake-choice-option:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+    border-color: #93c5fd;
+    background: linear-gradient(180deg, #e0f2fe, #ffffff);
+}
+
+.intake-choice-option strong {
+    font-size: 1rem;
+}
+
+.intake-choice-option small {
+    color: #334155;
+    line-height: 1.35;
 }
 
 dialog::backdrop {
