@@ -170,8 +170,7 @@ if (request_is_post()) {
                     'zip' => trim((string) ($_POST['zip'] ?? '')),
                     'city' => trim((string) ($_POST['city'] ?? '')),
                     'initial_password' => $initialPassword,
-                    'profile_url' => app_url('profile.php'),
-                    'login_url' => app_url('index.php'),
+                    'app_url' => app_url(''),
                     'group_join_url' => $postRegistrationGroupLink,
                 ];
             }
@@ -201,8 +200,7 @@ render_header($pageTitle, $user);
 <?php endif; ?>
 <?php if ($registrationCreated && $registrationSummary !== null): ?>
     <section class="form-card" style="border:2px solid #047857;background:#ecfdf5">
-        <h2 style="margin:0 0 8px;font-size:1.7rem;color:#065f46">Erfolgreich registriert</h2>
-        <p style="margin:0 0 12px;font-weight:700;color:#065f46">Die Anmeldung hat funktioniert.</p>
+        <h2 style="margin:0 0 12px;font-size:1.7rem;color:#065f46">Die Anmeldung hat funktioniert.</h2>
 
         <h3 style="margin:0 0 8px">Registrierte Daten</h3>
         <p style="margin:0 0 6px"><strong>Name:</strong> <?php echo e((string) $registrationSummary['first_name'] . ' ' . (string) $registrationSummary['last_name']); ?></p>
@@ -223,28 +221,30 @@ render_header($pageTitle, $user);
         <?php else: ?>
             <p style="margin:0 0 14px"><strong>Adresse:</strong> -</p>
         <?php endif; ?>
+    </section>
 
-        <h3 style="margin:0 0 8px">Login und nächste Schritte</h3>
+    <section class="form-card" style="margin-top:14px">
+        <h2 style="margin:0 0 12px">Nächste Schritte</h2>
+        <h3 style="margin:0 0 8px">Daten jederzeit einsehen und ändern in der Vereins-App</h3>
         <p style="margin:0 0 6px">
+            <a href="<?php echo e((string) $registrationSummary['app_url']); ?>" target="_blank" rel="noopener"><?php echo e((string) $registrationSummary['app_url']); ?></a>
+        </p>
+        <p style="margin:0 0 12px">
             <strong>Initial-Passwort:</strong>
             <code><?php echo e((string) $registrationSummary['initial_password']); ?></code>
         </p>
-        <p style="margin:0 0 6px">Das Passwort kann und sollte nach dem ersten Login geändert werden.</p>
-        <p style="margin:0 0 6px">
-            <strong>Login-Link:</strong>
-            <a href="<?php echo e((string) $registrationSummary['login_url']); ?>" target="_blank" rel="noopener"><?php echo e((string) $registrationSummary['login_url']); ?></a>
-        </p>
-        <p style="margin:0 0 12px">
-            <strong>Profil-Link (Daten selbst bearbeiten):</strong>
-            <a href="<?php echo e((string) $registrationSummary['profile_url']); ?>" target="_blank" rel="noopener"><?php echo e((string) $registrationSummary['profile_url']); ?></a>
-        </p>
 
+        <h3 style="margin:0 0 8px">Messenger-Gruppen-Link</h3>
         <?php if ((string) ($registrationSummary['group_join_url'] ?? '') !== ''): ?>
-            <p style="margin:0 0 6px"><strong>Messenger-Gruppen-Link:</strong></p>
-            <p style="margin:0">
+            <p style="margin:0 0 12px">
                 <a href="<?php echo e((string) $registrationSummary['group_join_url']); ?>" target="_blank" rel="noopener"><?php echo e((string) $registrationSummary['group_join_url']); ?></a>
             </p>
+        <?php else: ?>
+            <p style="margin:0 0 12px" class="muted">Aktuell kein Messenger-Gruppen-Link hinterlegt.</p>
         <?php endif; ?>
+
+        <h3 style="margin:0 0 8px">Fragen?</h3>
+        <p style="margin:0">An den/die Übungsleiter/in wenden.</p>
     </section>
 <?php endif; ?>
 <?php if ($postRegistrationGroupLink !== null && !$registrationCreated): ?>
