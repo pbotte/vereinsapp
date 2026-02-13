@@ -112,6 +112,23 @@ body {
     font-weight: 600;
 }
 
+.topbar-user-link {
+    text-decoration: none;
+    border-radius: 10px;
+    padding: 6px 10px;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.topbar-user-link:hover {
+    background: rgba(15, 118, 110, 0.12);
+    color: #0f766e;
+}
+
+.topbar-user-link:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+}
+
 .menu-toggle {
     width: 44px;
     height: 44px;
@@ -379,7 +396,64 @@ small,
 }
 
 .dashboard-stats-grid .card {
+    min-height: 158px;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.dashboard-stats-grid > .card,
+.dashboard-stats-grid > .dashboard-stat-link {
+    height: 100%;
+}
+
+.dashboard-stat-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    height: 100%;
+}
+
+.dashboard-stat-link .card {
+    height: 100%;
+}
+
+.dashboard-stat-card-clickable {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.dashboard-stat-card-clickable:hover {
+    transform: translateY(-1px);
+    border-color: #9fb2c8;
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.11);
+}
+
+.dashboard-stat-link:focus-visible .dashboard-stat-card-clickable {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+}
+
+.dashboard-welcome-card {
+    background: linear-gradient(160deg, #0f766e, #14b8a6);
+    border-color: #0f766e;
+    color: #f0fdfa;
+}
+
+.dashboard-welcome-card h3 {
+    margin-bottom: 8px;
+}
+
+.dashboard-welcome-role {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: rgba(255, 255, 255, 0.2);
+    color: #ecfeff;
 }
 
 .dashboard-links-wrap {
@@ -394,13 +468,14 @@ small,
 
 .dashboard-link-card {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    align-items: flex-start;
+    gap: 12px;
     text-decoration: none;
     color: inherit;
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 10px 12px;
+    padding: 16px 14px;
+    min-height: 112px;
     background: rgba(255, 255, 255, 0.95);
     transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
@@ -452,14 +527,17 @@ small,
 
 .dashboard-link-body small {
     color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
 }
 
 .dashboard-link-arrow {
     color: #334155;
     font-weight: 700;
+    align-self: flex-start;
+    margin-top: 2px;
 }
 
 .invitation-section {

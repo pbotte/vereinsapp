@@ -53,7 +53,7 @@ function dashboard_link_meta_for(string $href, string $label): array
         'birthdays.php' => ['icon' => 'GK', 'description' => 'Geburtstage nach Gruppen einsehen'],
         'groups-leave.php' => ['icon' => 'AU', 'description' => 'Sportler aus Gruppen austragen'],
         'assistants.php' => ['icon' => 'AS', 'description' => 'Assistenten anlegen und bearbeiten'],
-        'reset-passwords.php' => ['icon' => 'PW', 'description' => 'Passwörter auf Standard zurücksetzen'],
+        'reset-passwords.php' => ['icon' => 'PW', 'description' => 'Von Sportlern und Assistenten'],
         'invitations.php' => ['icon' => 'QR', 'description' => 'Einladungslinks und QR-Codes verwalten'],
         'participants.php' => ['icon' => 'TL', 'description' => 'Teilnehmerlisten und Mitgliedsnummern'],
         'logs.php' => ['icon' => 'LG', 'description' => 'Protokolle und Bereinigung'],
@@ -91,6 +91,100 @@ function dashboard_quick_links(array $user): array
     return $links;
 }
 
+function dashboard_birthday_date_for_year(int $year, int $month, int $day): ?DateTimeImmutable
+{
+    $candidate = DateTimeImmutable::createFromFormat('!Y-m-d', sprintf('%04d-%02d-%02d', $year, $month, $day));
+    if ($candidate instanceof DateTimeImmutable) {
+        return $candidate;
+    }
+
+    if ($month === 2 && $day === 29) {
+        return DateTimeImmutable::createFromFormat('!Y-m-d', sprintf('%04d-02-28', $year)) ?: null;
+    }
+
+    return null;
+}
+
+function dashboard_signed_days_diff(DateTimeImmutable $from, DateTimeImmutable $to): int
+{
+    if ($to >= $from) {
+        return (int) $from->diff($to)->days;
+    }
+    return -((int) $to->diff($from)->days);
+}
+
+function dashboard_birthday_delta_days(string $birthdate, DateTimeImmutable $today): ?int
+{
+    $birthDate = DateTimeImmutable::createFromFormat('!Y-m-d', $birthdate);
+    if (!$birthDate) {
+        return null;
+    }
+
+    $month = (int) $birthDate->format('m');
+    $day = (int) $birthDate->format('d');
+    $year = (int) $today->format('Y');
+    $candidates = [];
+
+    foreach ([$year - 1, $year, $year + 1] as $candidateYear) {
+        $candidateDate = dashboard_birthday_date_for_year($candidateYear, $month, $day);
+        if ($candidateDate instanceof DateTimeImmutable) {
+            $candidates[] = dashboard_signed_days_diff($today, $candidateDate);
+        }
+    }
+
+    if ($candidates === []) {
+        return null;
+    }
+
+    usort($candidates, static function (int $a, int $b): int {
+        $absCompare = abs($a) <=> abs($b);
+        if ($absCompare !== 0) {
+            return $absCompare;
+        }
+        return $a <=> $b;
+    });
+
+    return $candidates[0];
+}
+
+function dashboard_birthdays_within_days_count(PDO $pdo, string $role, int $userId, int $windowDays = 7): int
+{
+    if (!in_array($role, ['uebungsleiter', 'assistent'], true)) {
+        return 0;
+    }
+
+    if ($role === 'uebungsleiter') {
+        $stmt = $pdo->prepare(
+            'SELECT DISTINCT a.id, a.birthdate
+             FROM athlete_group_memberships agm
+             INNER JOIN group_coaches gc ON gc.group_id = agm.group_id
+             INNER JOIN athletes a ON a.id = agm.athlete_id
+             WHERE gc.coach_id = :id AND agm.left_at IS NULL'
+        );
+    } else {
+        $stmt = $pdo->prepare(
+            'SELECT DISTINCT a.id, a.birthdate
+             FROM athlete_group_memberships agm
+             INNER JOIN group_assistants ga ON ga.group_id = agm.group_id
+             INNER JOIN athletes a ON a.id = agm.athlete_id
+             WHERE ga.assistant_id = :id AND agm.left_at IS NULL'
+        );
+    }
+    $stmt->execute(['id' => $userId]);
+    $athletes = $stmt->fetchAll();
+
+    $today = new DateTimeImmutable('today');
+    $count = 0;
+    foreach ($athletes as $athlete) {
+        $deltaDays = dashboard_birthday_delta_days((string) $athlete['birthdate'], $today);
+        if ($deltaDays !== null && abs($deltaDays) <= $windowDays) {
+            $count++;
+        }
+    }
+
+    return $count;
+}
+
 $user = require_login();
 $role = (string) $user['role'];
 $pdo = db();
@@ -109,13 +203,7 @@ if ($role === 'uebungsleiter') {
     $stmt->execute(['id' => $user['id']]);
     $stats['Meine Gruppen'] = (int) $stmt->fetchColumn();
 
-    $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM athlete_group_memberships agm
-         INNER JOIN group_coaches gc ON gc.group_id = agm.group_id
-         WHERE gc.coach_id = :id AND agm.left_at IS NULL'
-    );
-    $stmt->execute(['id' => $user['id']]);
-    $stats['Aktive Sportler in meinen Gruppen'] = (int) $stmt->fetchColumn();
+    $stats['Geburtstagskinder'] = dashboard_birthdays_within_days_count($pdo, $role, (int) $user['id'], 7);
 }
 
 if ($role === 'assistent') {
@@ -123,13 +211,7 @@ if ($role === 'assistent') {
     $stmt->execute(['id' => $user['id']]);
     $stats['Meine Gruppen'] = (int) $stmt->fetchColumn();
 
-    $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM athlete_group_memberships agm
-         INNER JOIN group_assistants ga ON ga.group_id = agm.group_id
-         WHERE ga.assistant_id = :id AND agm.left_at IS NULL'
-    );
-    $stmt->execute(['id' => $user['id']]);
-    $stats['Aktive Sportler in meinen Gruppen'] = (int) $stmt->fetchColumn();
+    $stats['Geburtstagskinder'] = dashboard_birthdays_within_days_count($pdo, $role, (int) $user['id'], 7);
 }
 
 if ($role === 'sportler') {
@@ -139,15 +221,42 @@ if ($role === 'sportler') {
 }
 
 $quickLinks = dashboard_quick_links($user);
+$welcomeFirstName = trim((string) ($user['first_name'] ?? ''));
+if ($welcomeFirstName === '') {
+    $welcomeFirstName = trim((string) ($user['name'] ?? ''));
+}
 
 render_header('Dashboard', $user);
 ?>
 <div class="grid dashboard-stats-grid">
+    <article class="card dashboard-welcome-card">
+        <h3>Willkommen, <?php echo e($welcomeFirstName); ?></h3>
+        <div class="dashboard-welcome-role"><?php echo e(role_label($role)); ?></div>
+    </article>
     <?php foreach ($stats as $label => $value): ?>
-        <article class="card">
+        <?php
+        $statHref = null;
+        $statHint = null;
+        if ($label === 'Meine Gruppen') {
+            $statHref = 'groups.php';
+        } elseif ($label === 'Geburtstagskinder') {
+            $statHref = 'birthdays.php';
+            $statHint = '+-7 Tage';
+        }
+        ?>
+        <?php if ($statHref !== null): ?>
+            <a class="dashboard-stat-link" href="<?php echo e($statHref); ?>">
+        <?php endif; ?>
+        <article class="card<?php echo $statHref !== null ? ' dashboard-stat-card-clickable' : ''; ?>">
             <h3><?php echo e($label); ?></h3>
             <div style="font-size:2rem;font-weight:700"><?php echo e((string) $value); ?></div>
+            <?php if ($statHint !== null): ?>
+                <div class="muted" style="margin-top:4px;font-size:0.9rem"><?php echo e($statHint); ?></div>
+            <?php endif; ?>
         </article>
+        <?php if ($statHref !== null): ?>
+            </a>
+        <?php endif; ?>
     <?php endforeach; ?>
 </div>
 

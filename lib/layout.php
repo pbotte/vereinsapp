@@ -11,7 +11,6 @@ function navigation_items(?array $user): array
     $role = $user['role'];
     $items = [
         ['href' => 'dashboard.php', 'label' => 'Dashboard'],
-        ['href' => 'profile.php', 'label' => 'Profil'],
     ];
 
     if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
@@ -22,14 +21,14 @@ function navigation_items(?array $user): array
         $items[] = ['href' => 'birthdays.php', 'label' => 'Geburtstagskinder'];
     }
 
-    if ($role === 'uebungsleiter') {
-        $items[] = ['href' => 'groups-leave.php', 'label' => 'Sportler austragen'];
-        $items[] = ['href' => 'assistants.php', 'label' => 'Assistenten'];
-        $items[] = ['href' => 'reset-passwords.php', 'label' => 'Passwort zurücksetzen'];
-    }
-
     if (in_array($role, ['geschaeftsstelle', 'uebungsleiter', 'assistent'], true)) {
         $items[] = ['href' => 'invitations.php', 'label' => 'Einladungen'];
+    }
+
+    if ($role === 'uebungsleiter') {
+        $items[] = ['href' => 'assistants.php', 'label' => 'Assistenten'];
+        $items[] = ['href' => 'groups-leave.php', 'label' => 'Sportler austragen'];
+        $items[] = ['href' => 'reset-passwords.php', 'label' => 'Passwort zurücksetzen'];
     }
 
     if ($role === 'geschaeftsstelle') {
@@ -37,6 +36,8 @@ function navigation_items(?array $user): array
         $items[] = ['href' => 'participants.php', 'label' => 'Teilnehmerlisten'];
         $items[] = ['href' => 'logs.php', 'label' => 'Protokoll'];
     }
+
+    $items[] = ['href' => 'profile.php', 'label' => 'Profil'];
 
     if ($role === 'sportler') {
         $items[] = ['href' => 'my-groups.php', 'label' => 'Meine Gruppen'];
@@ -99,7 +100,11 @@ function render_header(string $title, ?array $user = null): void
     echo '</button>';
     echo '<h1>' . e($title) . '</h1>';
     if ($user !== null) {
-        echo '<div class="topbar-user">' . e(trim((string) $user['first_name'] . ' ' . (string) $user['last_name'])) . '</div>';
+        $displayName = trim((string) $user['first_name'] . ' ' . (string) $user['last_name']);
+        if ($displayName === '') {
+            $displayName = 'Profil';
+        }
+        echo '<a class="topbar-user topbar-user-link" href="profile.php" aria-label="Profil öffnen">' . e($displayName) . '</a>';
     }
     echo '</header>';
 
